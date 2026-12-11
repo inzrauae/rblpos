@@ -12,7 +12,7 @@
             <input type="date" name="to" value="{{ request('to') }}" class="input-crystal py-2 w-36">
             <select name="status" class="input-crystal py-2 w-36">
                 <option value="">All Status</option>
-                @foreach(['completed','partial_refund','refunded','void'] as $s)
+                @foreach(['pending','completed','partial_refund','refunded','void'] as $s)
                 <option value="{{ $s }}" @selected(request('status')===$s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>
                 @endforeach
             </select>

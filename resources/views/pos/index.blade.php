@@ -776,9 +776,16 @@
             </div>
             <div class="modal-footer">
                 <button @click="showPaymentModal=false" class="btn-outline">Cancel</button>
+                <button @click="processOrder(true)"
+                        x-show="totalPaid<grandTotal"
+                        :disabled="processing"
+                        class="btn-warning whitespace-nowrap"
+                        title="Save the invoice as unpaid / part-paid and collect the balance later">
+                    ⏳ Pending
+                </button>
                 <button @click="processOrder()"
                         :disabled="totalPaid<grandTotal || processing"
-                        class="btn-success btn-lg"
+                        class="btn-success btn-lg whitespace-nowrap"
                         :class="(totalPaid<grandTotal||processing)?'opacity-50 cursor-not-allowed':''">
                     <span x-show="!processing">✅ Complete Sale</span>
                     <span x-show="processing">⏳ Processing…</span>
@@ -1188,8 +1195,13 @@ function posTerminal() {
             this.showPaymentModal = true;
         },
 
-        async processOrder() {
-            if (this.totalPaid < this.grandTotal || this.processing) return;
+        async processOrder(pending = false) {
+            if (this.processing) return;
+            if (!pending && this.totalPaid < this.grandTotal) return;
+            if (pending && !this.selectedCustomer) {
+                alert('Select a customer first, so you know who owes the balance.');
+                return;
+            }
             this.processing = true;
 
             const items = this.cart.map(i => ({
@@ -1205,7 +1217,8 @@ function posTerminal() {
 
             const body = {
                 items,
-                payments:     this.payments,
+                payments:     this.payments.filter(p => Number(p.amount) > 0),
+                pending:      pending,
                 cart_discount: this.cartDiscountAmount,
                 customer_id:  this.selectedCustomer?.id ?? null,
                 notes:        this.orderNotes,
@@ -1263,6 +1276,7 @@ function posTerminal() {
                         ${this.taxAmount>0?'<p>Tax: '+symbol+this.taxAmount.toFixed(2)+'</p>':''}
                         <p style="font-size:15px;font-weight:bold;margin-top:6px;">TOTAL: ${symbol}${data.total.toFixed(2)}</p>
                         ${data.change>0?'<p style="color:green;">Change: '+symbol+data.change.toFixed(2)+'</p>':''}
+                        ${data.status==='pending'?'<p style="color:#d97706;font-weight:bold;">PENDING – Balance due: '+symbol+Number(data.balance_due).toFixed(2)+'</p>':''}
                     </div>
                     <hr style="margin:10px 0;border:dashed 1px #ccc;"/>
                     <p style="font-size:11px;color:#888;">{{ $settings['receipt_footer'] ?? 'Thank you for your purchase! 🙏' }}</p>

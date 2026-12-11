@@ -45,9 +45,15 @@ class Order extends Model
         return $this->hasMany(ReturnOrder::class);
     }
 
+    public function getBalanceDueAttribute(): float
+    {
+        return round(max(0, $this->total - $this->amount_paid), 2);
+    }
+
     public function getStatusBadgeAttribute(): string
     {
         return match($this->status) {
+            'pending'        => '<span class="badge badge-warning">⏳ Pending</span>',
             'completed'      => '<span class="badge badge-success">✅ Completed</span>',
             'partial_refund' => '<span class="badge badge-warning">⚠️ Partial Refund</span>',
             'refunded'       => '<span class="badge badge-danger">🔄 Refunded</span>',

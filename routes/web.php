@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function () {
     // Orders — view (all roles)
     Route::get('/orders',         [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+    Route::post('/orders/{order}/payments',   [OrderController::class, 'addPayment'])->name('orders.payments.store');
     Route::get('/orders/{order}/invoice',     [OrderController::class, 'invoice'])->name('orders.invoice');
     Route::get('/orders/{order}/invoice/pdf', [OrderController::class, 'invoicePdf'])->name('orders.invoice.pdf');
 
@@ -79,6 +80,9 @@ Route::middleware('auth')->group(function () {
 
     // ── Manager+ routes ───────────────────────────────────────────────────────
     Route::middleware('role:manager')->group(function () {
+
+        // Services dashboard (revenue, cost, profit)
+        Route::get('/services/dashboard', [\App\Http\Controllers\ServiceDashboardController::class, 'index'])->name('services.dashboard');
 
         // Products
         Route::resource('products', ProductController::class);

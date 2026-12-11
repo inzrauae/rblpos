@@ -4,7 +4,7 @@
 @section('page_subtitle','Shop configuration, POS & receipt management')
 
 @section('content')
-<div class="grid grid-cols-1 lg:grid-cols-4 gap-5" x-data="{ tab: 'general' }">
+<div class="grid grid-cols-1 lg:grid-cols-4 gap-5" x-data="{ tab: new URLSearchParams(location.search).get('tab') || 'general' }">
 
     {{-- Tab Sidebar --}}
     <div class="glass-card p-3 h-fit space-y-1 lg:col-span-1">

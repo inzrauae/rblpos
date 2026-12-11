@@ -48,6 +48,7 @@ class ProductController extends Controller
             'image'               => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
             // Services: fixed price, no stock
             'service_price'       => $isService ? 'required|numeric|min:0' : 'nullable',
+            'service_cost'        => 'nullable|numeric|min:0',
             // Products: first stock batch
             'batch_number'        => $isService ? 'nullable' : 'required|string',
             'purchase_date'       => $isService ? 'nullable' : 'required|date',
@@ -72,6 +73,7 @@ class ProductController extends Controller
                 'description'         => $data['description'] ?? null,
                 'unit'                => $data['unit'],
                 'service_price'       => $isService ? $data['service_price'] : null,
+                'service_cost'        => $isService ? ($data['service_cost'] ?? null) : null,
                 'low_stock_threshold' => $isService ? 0 : $data['low_stock_threshold'],
                 'show_in_pos'         => $request->boolean('show_in_pos', true),
                 'image'               => $imagePath,
@@ -124,9 +126,10 @@ class ProductController extends Controller
             'show_in_pos'         => 'boolean',
             'image'               => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
             'service_price'       => $product->is_service ? 'required|numeric|min:0' : 'nullable',
+            'service_cost'        => 'nullable|numeric|min:0',
         ]);
         if (!$product->is_service) {
-            unset($data['service_price']);
+            unset($data['service_price'], $data['service_cost']);
         }
 
         if ($request->hasFile('image')) {

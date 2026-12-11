@@ -92,9 +92,17 @@
                 {{-- Service Price --}}
                 <template x-if="type==='service'">
                 <div>
-                    <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Price *</label>
+                    <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Selling Price *</label>
                     <input type="number" name="service_price" value="{{ old('service_price') }}" step="0.01" min="0" required class="input-crystal" placeholder="0.00">
                     @error('service_price')<p class="text-xs text-rose-500 mt-1">{{ $message }}</p>@enderror
+                </div>
+                </template>
+                <template x-if="type==='service'">
+                <div>
+                    <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Cost to You</label>
+                    <input type="number" name="service_cost" value="{{ old('service_cost') }}" step="0.01" min="0" class="input-crystal" placeholder="0.00">
+                    <p class="text-[11px] mt-1" style="color:var(--text-muted)">What delivering this service costs you (materials, ad spend, labour). Used for profit.</p>
+                    @error('service_cost')<p class="text-xs text-rose-500 mt-1">{{ $message }}</p>@enderror
                 </div>
                 </template>
 

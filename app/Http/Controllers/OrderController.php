@@ -30,6 +30,35 @@ class OrderController extends Controller
         return view('orders.show', compact('order'));
     }
 
+    /** Record a payment against a pending (unpaid / part-paid) order. */
+    public function addPayment(Request $request, Order $order)
+    {
+        abort_unless($order->status === 'pending', 422, 'Only pending orders can take a payment.');
+
+        $data = $request->validate([
+            'method'    => 'required|in:cash,card,digital_wallet,bank_transfer',
+            'amount'    => 'required|numeric|min:0.01',
+            'reference' => 'nullable|string|max:100',
+        ]);
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($order, $data) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            $order->payments()->create($data);
+
+            $paid = round($order->amount_paid + $data['amount'], 2);
+            $order->update([
+                'amount_paid'  => $paid,
+                'change_given' => round(max(0, $paid - $order->total), 2),
+                'status'       => $paid >= round($order->total, 2) ? 'completed' : 'pending',
+            ]);
+        });
+
+        $order->refresh();
+        return back()->with('success', $order->status === 'completed'
+            ? 'Payment recorded. The invoice is now fully paid.'
+            : 'Payment recorded. Balance due: '.number_format($order->balance_due, 2));
+    }
+
     /** Printable A4 invoice (opens in the browser). */
     public function invoice(Order $order)
     {

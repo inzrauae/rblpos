@@ -11,6 +11,7 @@ use App\Models\OrderPayment;
 use App\Models\Promotion;
 use App\Models\Setting;
 use Illuminate\Http\Request;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
@@ -21,9 +22,10 @@ class POSController extends Controller
     {
         $categories = Category::where('is_active', true)->orderBy('name')->get();
         $customers  = Customer::where('is_active', true)->orderBy('name')->get();
+        $today      = now()->toDateString();
         $promotions = Promotion::where('is_active', true)
-            ->where('start_date', '<=', now())
-            ->where('end_date', '>=', now())
+            ->where(fn($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', $today))
+            ->where(fn($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $today))
             ->get();
         $settings   = Setting::getAllAsArray();
         $posMode    = $settings['pos_view_mode'] ?? 'visual';
@@ -99,11 +101,28 @@ class POSController extends Controller
             'items.*.batch_id'   => 'nullable|exists:product_batches,id',
             'items.*.quantity'   => 'required|integer|min:1',
             'items.*.unit_price' => 'required|numeric|min:0',
-            'payments'      => 'required|array|min:1',
+            'pending'       => 'nullable|boolean',
+            'payments'      => 'required_unless:pending,true|array',
             'payments.*.method' => 'required|in:cash,card,digital_wallet,bank_transfer',
             'payments.*.amount' => 'required|numeric|min:0.01',
         ]);
 
+        // If two checkouts grab the same order number at the same moment, the
+        // second insert hits the unique index; retry the whole sale with a new number.
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return $this->saveSale($request);
+            } catch (UniqueConstraintViolationException $e) {
+                if ($attempt >= 5) {
+                    throw $e;
+                }
+                usleep(random_int(20000, 120000));
+            }
+        }
+    }
+
+    private function saveSale(Request $request)
+    {
         return DB::transaction(function () use ($request) {
             $taxRate    = (float) Setting::get('tax_rate', 0);
             $taxEnabled = Setting::get('tax_enabled', '0') === '1';
@@ -127,8 +146,14 @@ class POSController extends Controller
             $tax           = $taxEnabled ? round($taxableAmount * ($taxRate / 100), 2) : 0;
             $total         = $taxableAmount + $tax;
 
-            $amountPaid = collect($request->payments)->sum('amount');
+            $amountPaid = collect($request->payments ?? [])->sum('amount');
             $change     = max(0, $amountPaid - $total);
+            $isPending  = round($amountPaid, 2) < round($total, 2);
+
+            // An unpaid or part-paid sale is only allowed when saved as pending.
+            if ($isPending && !$request->boolean('pending')) {
+                throw ValidationException::withMessages(['payments' => 'Payment is less than the total. Save it as pending instead.']);
+            }
 
             $customer = $request->customer_id
                 ? \App\Models\Customer::find($request->customer_id)
@@ -146,6 +171,7 @@ class POSController extends Controller
                 'total'              => round($total, 2),
                 'amount_paid'        => round($amountPaid, 2),
                 'change_given'       => round($change, 2),
+                'status'             => $isPending ? 'pending' : 'completed',
                 'notes'              => $request->notes,
                 'cashier_name'       => auth()->user()?->name ?? 'Cashier',
             ]);
@@ -178,6 +204,7 @@ class POSController extends Controller
                     'product_sku'        => $item['product_sku'] ?? $product->sku,
                     'quantity'           => $qty,
                     'unit_price'         => $item['unit_price'],
+                    'unit_cost'          => $product->is_service ? $product->service_cost : $batch->cost_price,
                     'discount_amount'    => $item['discount_amount'] ?? 0,
                     'promotion_discount' => $item['promotion_discount'] ?? 0,
                     'line_total'         => round($lineTotal, 2),
@@ -192,7 +219,7 @@ class POSController extends Controller
             }
 
             // Payments
-            foreach ($request->payments as $payment) {
+            foreach ($request->payments ?? [] as $payment) {
                 OrderPayment::create([
                     'order_id'       => $order->id,
                     'method'         => $payment['method'],
@@ -223,6 +250,8 @@ class POSController extends Controller
                 'order_number' => $order->order_number,
                 'total'        => $order->total,
                 'change'       => $order->change_given,
+                'status'       => $order->status,
+                'balance_due'  => round(max(0, $order->total - $order->amount_paid), 2),
             ]);
         });
     }
@@ -239,9 +268,19 @@ class POSController extends Controller
 
     private function generateOrderNumber(): string
     {
-        $prefix = 'ORD';
-        $date   = now()->format('Ymd');
-        $last   = Order::whereDate('created_at', now())->count() + 1;
-        return "{$prefix}-{$date}-" . str_pad($last, 4, '0', STR_PAD_LEFT);
+        $base = 'ORD-' . now()->format('Ymd') . '-';
+
+        // Continue from the highest number used today (not a count, which can
+        // repeat after deletions), and skip any number already taken.
+        $lastNumber = Order::where('order_number', 'like', $base . '%')
+            ->orderByDesc('order_number')
+            ->value('order_number');
+        $next = $lastNumber ? ((int) substr($lastNumber, strlen($base))) + 1 : 1;
+
+        do {
+            $number = $base . str_pad($next++, 4, '0', STR_PAD_LEFT);
+        } while (Order::where('order_number', $number)->exists());
+
+        return $number;
     }
 }

@@ -10,8 +10,8 @@ class CategoryController extends Controller
 {
     public function index()
     {
-        $categories = Category::withCount('products')->orderBy('name')->get();
-        return view('categories.index', compact('categories'));
+        // Categories are managed in Settings; there is no separate page.
+        return redirect()->route('settings.index', ['tab' => 'categories']);
     }
 
     public function store(Request $request)
@@ -36,7 +36,7 @@ class CategoryController extends Controller
                 'category' => ['id' => $category->id, 'name' => $category->name, 'sku_prefix' => $category->sku_prefix],
             ]);
         }
-        return redirect()->route('categories.index')->with('success', 'Category created!');
+        return redirect()->route('settings.index', ['tab' => 'categories'])->with('success', 'Category created!');
     }
 
     public function generateSku(Category $category)
@@ -71,7 +71,7 @@ class CategoryController extends Controller
         if ($request->wantsJson()) {
             return response()->json(['success' => true]);
         }
-        return redirect()->route('categories.index')->with('success', 'Category updated!');
+        return redirect()->route('settings.index', ['tab' => 'categories'])->with('success', 'Category updated!');
     }
 
     public function destroy(Category $category)
@@ -86,6 +86,6 @@ class CategoryController extends Controller
         if (request()->wantsJson()) {
             return response()->json(['success' => true]);
         }
-        return redirect()->route('categories.index')->with('success', 'Category deleted!');
+        return redirect()->route('settings.index', ['tab' => 'categories'])->with('success', 'Category deleted!');
     }
 }

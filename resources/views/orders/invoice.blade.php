@@ -35,6 +35,7 @@
     .totals .grand td { font-size: 14px; font-weight: bold; color: #4c1d95; border-top: 2px solid #4c1d95; padding-top: 8px; }
     .stamp { display: inline-block; border: 2px solid #dc2626; color: #dc2626; font-weight: bold; padding: 3px 10px; text-transform: uppercase; letter-spacing: 1px; font-size: 11px; }
     .stamp.paid { border-color: #059669; color: #059669; }
+    .stamp.pending { border-color: #d97706; color: #d97706; }
     .footer { margin-top: 24px; font-size: 10px; }
     .toolbar { position: sticky; top: 0; background: #f9fafb; border-bottom: 1px solid #e5e7eb; padding: 10px; text-align: center; }
     .toolbar a, .toolbar button { display: inline-block; margin: 0 4px; padding: 8px 16px; border-radius: 8px; border: 1px solid #7c3aed; background: #7c3aed; color: #fff; font-size: 13px; text-decoration: none; cursor: pointer; font-family: inherit; }
@@ -116,6 +117,7 @@
                     @case('refunded') <span class="stamp">Refunded</span> @break
                     @case('partial_refund') <span class="stamp">Partially refunded</span> @break
                     @case('void') <span class="stamp">Void</span> @break
+                    @case('pending') <span class="stamp pending">Pending</span> @break
                     @default
                         @if($order->amount_paid >= $order->total)<span class="stamp paid">Paid</span>@endif
                 @endswitch

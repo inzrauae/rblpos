@@ -10,7 +10,7 @@ class Product extends Model
 {
     protected $fillable = [
         'category_id','type','name','sku','description',
-        'unit','service_price','low_stock_threshold','image','show_in_pos','is_active',
+        'unit','service_price','service_cost','low_stock_threshold','image','show_in_pos','is_active',
     ];
 
     public const TYPE_PRODUCT = 'product';
@@ -20,6 +20,7 @@ class Product extends Model
         'is_active'  => 'boolean',
         'show_in_pos'=> 'boolean',
         'service_price' => 'decimal:2',
+        'service_cost'  => 'decimal:2',
     ];
 
     /** Stocked items (anything that is not a service). */

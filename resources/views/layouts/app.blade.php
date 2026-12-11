@@ -98,6 +98,10 @@
                     <i class="ph ph-hand-heart nav-icon"></i>
                     <span class="nav-label">Services</span>
                 </a>
+                <a href="{{ route('services.dashboard') }}" class="nav-item {{ request()->routeIs('services.dashboard') ? 'active' : '' }}">
+                    <i class="ph ph-chart-line-up nav-icon"></i>
+                    <span class="nav-label">Services Dashboard</span>
+                </a>
                 <a href="{{ route('inventory.index') }}" class="nav-item {{ request()->routeIs('inventory.*') ? 'active' : '' }}">
                     <i class="ph ph-warehouse nav-icon"></i>
                     <span class="nav-label">Inventory</span>

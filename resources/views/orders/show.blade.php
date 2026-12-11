@@ -44,7 +44,7 @@
                         <td><div><p class="font-semibold text-sm">{{ $item->product_name }}</p><p class="text-xs" style="color:var(--text-muted)">{{ $item->product_sku }}</p></div></td>
                         <td class="text-center">{{ $item->quantity }}</td>
                         <td>{{ $settings['currency_symbol'] ?? 'Rs.' }}{{ number_format($item->unit_price, 2) }}</td>
-                        <td class="text-rose-500">{{ $item->discount_amount > 0 ? '− '.$settings['currency_symbol'] ?? 'Rs.' .number_format($item->discount_amount, 2) : '—' }}</td>
+                        <td class="text-rose-500">{{ $item->discount_amount > 0 ? '− '.($settings['currency_symbol'] ?? 'Rs.').number_format($item->discount_amount, 2) : '—' }}</td>
                         <td class="font-bold text-crystal-600 dark:text-crystal-400">{{ $settings['currency_symbol'] ?? 'Rs.' }}{{ number_format($item->line_total, 2) }}</td>
                         <td>
                             @if($item->returned_quantity > 0)
@@ -75,7 +75,29 @@
             @if($order->change_given > 0)
             <div class="flex justify-between text-sm"><span style="color:var(--text-muted)">Change</span><span>{{ $settings['currency_symbol'] ?? 'Rs.' }}{{ number_format($order->change_given, 2) }}</span></div>
             @endif
+            @if($order->balance_due > 0)
+            <div class="flex justify-between text-sm font-bold"><span class="text-amber-600">Balance Due</span><span class="text-amber-600">{{ $settings['currency_symbol'] ?? 'Rs.' }}{{ number_format($order->balance_due, 2) }}</span></div>
+            @endif
         </div>
+
+        @if($order->status === 'pending')
+        <div class="glass-card p-5">
+            <h3 class="font-bold text-sm mb-3" style="color:var(--text-primary)">⏳ Record Payment</h3>
+            <form method="POST" action="{{ route('orders.payments.store', $order) }}" class="space-y-3">
+                @csrf
+                <select name="method" class="input-crystal py-2" required>
+                    <option value="cash">💵 Cash</option>
+                    <option value="card">💳 Card</option>
+                    <option value="digital_wallet">📱 Wallet</option>
+                    <option value="bank_transfer">🏦 Bank Transfer</option>
+                </select>
+                <input type="number" name="amount" step="0.01" min="0.01" value="{{ number_format($order->balance_due, 2, '.', '') }}" class="input-crystal py-2" required>
+                <input type="text" name="reference" maxlength="100" placeholder="Reference (optional)" class="input-crystal py-2">
+                @error('amount')<p class="text-xs text-rose-500">{{ $message }}</p>@enderror
+                <button type="submit" class="btn-success w-full">✅ Record Payment</button>
+            </form>
+        </div>
+        @endif
 
         <div class="glass-card p-5">
             <h3 class="font-bold text-sm mb-3" style="color:var(--text-primary)">💳 Payments</h3>
@@ -86,6 +108,9 @@
                     <span class="font-bold">{{ $settings['currency_symbol'] ?? 'Rs.' }}{{ number_format($pmt->amount, 2) }}</span>
                 </div>
                 @endforeach
+                @if($order->payments->isEmpty())
+                <p class="text-sm" style="color:var(--text-muted)">No payments yet.</p>
+                @endif
             </div>
         </div>
 
