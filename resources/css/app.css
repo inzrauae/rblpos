@@ -1,0 +1,339 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =============================================
+   RBL MARKETING AGENCY — Design System
+   Dark (default): RBL black / red / yellow
+   Light: blue
+   Brand colours are RGB triplets so Tailwind's crystal-* and accent-*
+   utilities (and inline styles) can use rgb(var(--brand-600) / .2).
+   ============================================= */
+
+/* Light mode — blue */
+:root {
+  --brand-50:  239 246 255;
+  --brand-100: 219 234 254;
+  --brand-200: 191 219 254;
+  --brand-300: 147 197 253;
+  --brand-400: 96 165 250;
+  --brand-500: 59 130 246;
+  --brand-600: 37 99 235;
+  --brand-700: 29 78 216;
+  --brand-800: 30 64 175;
+  --brand-900: 30 58 138;
+  --brand-950: 23 37 84;
+  --accent:      14 165 233;   /* sky */
+  --accent-soft: 125 211 252;
+  /* Status colours (conventional in light mode) */
+  --success: 5 150 105;
+  --danger:  225 29 72;
+  --warning: 217 119 6;
+  --info:    8 145 178;
+
+  --bg-page:     #eef3fb;
+  --bg-card:     rgba(255,255,255,0.88);
+  --text-primary:#0f172a;
+  --text-muted:  #64748b;
+  --border:      rgb(var(--brand-500) / 0.18);
+  --shadow-card: 0 8px 32px rgb(var(--brand-700) / 0.10);
+  --shadow-glow: 0 0 24px rgb(var(--brand-500) / 0.30);
+  --sidebar-bg:  linear-gradient(165deg,#0b1e4d 0%,#1e3a8a 55%,#1d4ed8 100%);
+  --sidebar-accent: rgb(var(--accent-soft));
+  color-scheme: light;
+}
+
+/* Dark mode (default) — RBL black, red & yellow */
+.dark {
+  --brand-50:  255 241 241;
+  --brand-100: 255 224 225;
+  --brand-200: 255 198 200;
+  --brand-300: 252 150 150;
+  --brand-400: 245 82 86;
+  --brand-500: 234 33 40;
+  --brand-600: 227 18 27;      /* RBL red #e3121b */
+  --brand-700: 190 13 21;
+  --brand-800: 157 15 21;
+  --brand-900: 130 18 23;
+  --brand-950: 72 4 8;
+  --accent:      237 198 46;   /* RBL gold #edc62e (same as invoices/receipts) */
+  --accent-soft: 245 214 92;
+  /* Status colours kept inside the RBL palette */
+  --success: 237 198 46;   /* gold */
+  --danger:  227 18 27;    /* RBL red */
+  --warning: 245 140 40;   /* orange, between red and gold */
+  --info:    212 212 212;  /* neutral light grey */
+
+  --bg-page:     #070707;
+  --bg-card:     rgba(20,20,20,0.88);
+  --text-primary:#f5f5f5;
+  --text-muted:  #a3a3a3;
+  --border:      rgba(255,255,255,0.09);
+  --shadow-card: 0 8px 40px rgba(0,0,0,0.60);
+  --shadow-glow: 0 0 28px rgb(var(--brand-600) / 0.35);
+  --sidebar-bg:  linear-gradient(170deg,#000 0%,#0d0d0d 60%,#1a0405 100%);
+  --sidebar-accent: rgb(var(--accent));
+  color-scheme: dark;
+}
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  min-height: 100vh;
+}
+
+@layer components {
+  /* Glass Card */
+  .glass-card {
+    @apply rounded-2xl border;
+    background: var(--bg-card);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-color: var(--border);
+    box-shadow: var(--shadow-card);
+  }
+  .glass-card-hover {
+    @apply glass-card transition-all duration-300;
+  }
+  .glass-card-hover:hover {
+    box-shadow: var(--shadow-glow);
+    transform: translateY(-2px);
+    border-color: rgb(var(--brand-500) / 0.45);
+  }
+
+  /* Buttons */
+  .btn-crystal {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer select-none text-white;
+    background: linear-gradient(135deg,rgb(var(--brand-600)),rgb(var(--brand-700)));
+    box-shadow: 0 4px 15px rgb(var(--brand-700) / 0.35);
+  }
+  .btn-crystal:hover { background: linear-gradient(135deg,rgb(var(--brand-700)),rgb(var(--brand-800))); box-shadow: 0 6px 22px rgb(var(--brand-700) / 0.50); transform: translateY(-1px); }
+  .btn-crystal:active { transform: scale(0.97); }
+
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer select-none border-2;
+    border-color: rgb(var(--brand-500) / 0.5);
+    color: rgb(var(--brand-600));
+  }
+  .btn-outline:hover { background: rgb(var(--brand-500) / 0.08); border-color: rgb(var(--brand-600)); }
+  .dark .btn-outline { color: rgb(var(--brand-400)); }
+  .dark .btn-crystal { box-shadow: 0 4px 15px rgb(var(--brand-600) / 0.40), inset 0 -2px 0 rgb(var(--accent) / 0.55); }
+
+  .btn-success {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer select-none text-white;
+    background: linear-gradient(135deg,#059669,#10b981);
+    box-shadow: 0 4px 15px rgba(16,185,129,0.30);
+  }
+  .btn-success:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer select-none text-white;
+    background: linear-gradient(135deg,#dc2626,#f43f5e);
+    box-shadow: 0 4px 15px rgba(220,38,38,0.30);
+  }
+  .btn-danger:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+  .btn-warning {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer select-none text-white;
+    background: linear-gradient(135deg,#d97706,#f59e0b);
+    box-shadow: 0 4px 15px rgba(217,119,6,0.30);
+  }
+  .btn-warning:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+  .btn-sm { @apply !px-3 !py-1.5 !text-xs !rounded-lg; }
+  .btn-lg { @apply !px-7 !py-3.5 !text-base !rounded-2xl; }
+
+  /* Inputs */
+  .input-crystal {
+    @apply w-full rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200 outline-none;
+    background: var(--bg-card);
+    border: 1.5px solid var(--border);
+    color: var(--text-primary);
+    backdrop-filter: blur(8px);
+  }
+  .input-crystal:focus { border-color: rgb(var(--brand-600)); box-shadow: 0 0 0 3px rgb(var(--brand-600) / 0.15); }
+  .input-crystal::placeholder { color: var(--text-muted); }
+  select.input-crystal { appearance: none; }
+
+  /* Badges */
+  .badge { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold; }
+  .badge-success  { @apply bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300; }
+  .badge-warning  { @apply bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300; }
+  .badge-danger   { @apply bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300; }
+  .badge-info     { @apply bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300; }
+  .badge-crystal  { @apply bg-crystal-100 text-crystal-700 dark:bg-crystal-900/40 dark:text-crystal-300; }
+  .badge-gray     { @apply bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300; }
+
+  /* Data Table */
+  .data-table { @apply w-full text-sm; border-collapse:separate; border-spacing:0; }
+  .data-table th { @apply px-4 py-3 text-left font-semibold text-xs uppercase tracking-wider; color:var(--text-muted); border-bottom:1.5px solid var(--border); }
+  .data-table td { @apply px-4 py-3; border-bottom:1px solid var(--border); color:var(--text-primary); }
+  .data-table tbody tr { @apply transition-colors duration-150; }
+  .data-table tbody tr:hover { background: rgb(var(--brand-500) / 0.05); }
+
+  /* Nav */
+  .nav-item { @apply flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 text-sm font-medium cursor-pointer; color:rgba(255,255,255,0.70); }
+  .nav-item:hover { background:rgba(255,255,255,0.12); color:white; }
+  .nav-item.active { background:rgba(255,255,255,0.14); color:white; box-shadow:inset 3px 0 0 var(--sidebar-accent), 0 4px 12px rgba(0,0,0,0.15); }
+  .dark .nav-item.active { background:rgb(var(--brand-600) / 0.22); }
+
+  /* Modal */
+  .modal-overlay { @apply fixed inset-0 z-50 flex items-center justify-center p-4; background:rgba(0,0,0,0.55); backdrop-filter:blur(4px); }
+  .modal-box { @apply glass-card w-full max-h-[90vh] overflow-y-auto; animation: scaleIn 0.2s ease-out; }
+  .modal-header { @apply flex items-center justify-between p-6 border-b; border-color:var(--border); }
+  .modal-body { @apply p-6; }
+  .modal-footer { @apply flex items-center justify-end gap-3 p-6 border-t; border-color:var(--border); }
+
+  /* Page */
+  .page-title {
+    @apply text-2xl font-bold;
+    background: linear-gradient(135deg,rgb(var(--brand-600)),rgb(var(--accent)));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Cart */
+  .cart-item { @apply flex items-center gap-3 p-3 rounded-xl transition-all duration-200; background:rgb(var(--brand-500) / 0.05); border:1px solid var(--border); }
+  .cart-item:hover { background:rgb(var(--brand-500) / 0.10); }
+
+  /* Payment Method Button */
+  .pay-btn { @apply flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 text-xs font-semibold; border-color:var(--border); }
+  .pay-btn.selected { border-color:rgb(var(--brand-600)); background:rgb(var(--brand-600) / 0.10); color:rgb(var(--brand-600)); }
+  .dark .pay-btn.selected { color:rgb(var(--brand-400)); }
+}
+
+/* Sidebar */
+.sidebar-bg {
+  background: var(--sidebar-bg);
+}
+
+/* POS grid */
+.pos-product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px,1fr));
+  gap: 10px;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:rgb(var(--brand-500) / 0.35); border-radius:3px; }
+::-webkit-scrollbar-thumb:hover { background:rgb(var(--brand-500) / 0.60); }
+
+/* Animations */
+@keyframes scaleIn {
+  from { transform:scale(0.95); opacity:0; }
+  to   { transform:scale(1); opacity:1; }
+}
+@keyframes shimmer {
+  0%   { background-position:-200% 0; }
+  100% { background-position:200% 0; }
+}
+@keyframes iridescent {
+  0%,100% { background-position:0% 50%; }
+  50%     { background-position:100% 50%; }
+}
+
+/* Iridescent border */
+.border-iridescent {
+  position:relative;
+}
+.border-iridescent::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  padding:1.5px;
+  background:linear-gradient(135deg,rgb(var(--brand-600)),rgb(var(--accent)),rgb(var(--brand-400)),rgb(var(--brand-600)));
+  background-size:300% 300%;
+  animation:iridescent 4s ease infinite;
+  -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;
+  mask-composite:exclude;
+  pointer-events:none;
+}
+
+/* Print */
+@media print {
+  .no-print { display:none !important; }
+}
+
+/* Stat Cards */
+.stat-card {
+  @apply glass-card p-5 space-y-2;
+}
+
+/* Chart containers */
+.chart-container {
+  @apply glass-card p-5;
+}
+
+/* Badge additional variants */
+.badge-crystal {
+  @apply badge;
+  background: rgb(var(--brand-500) / 0.15);
+  color: rgb(var(--brand-600));
+}
+.dark .badge-crystal {
+  background: rgb(var(--brand-500) / 0.25);
+  color: rgb(var(--brand-300));
+}
+.badge-info {
+  @apply badge;
+  background: rgb(var(--info) / 0.12);
+  color: rgb(var(--info));
+}
+.dark .badge-info {
+  background: rgba(6,182,212,0.2);
+  color: #67e8f9;
+}
+.badge-gray {
+  @apply badge;
+  background: rgba(100,116,139,0.12);
+  color: #64748b;
+}
+
+/* Dark mode details: yellow highlights on key figures */
+.dark .stat-card .text-2xl.font-bold.text-crystal-600 { color: rgb(var(--accent)); }
+.dark .data-table th { color: rgb(var(--accent) / 0.85); }
+
+[x-cloak] { display: none !important; }
+
+/* =============================================
+   Dark mode: keep everything inside RBL black / red / gold.
+   Remaps Tailwind's stock status colours used across the views.
+   (html.dark beats Tailwind's own .dark variants on specificity.)
+   ============================================= */
+html.dark { --border: rgba(255,255,255,0.09); }
+html.dark [class*="text-emerald-"], html.dark [class*="text-green-"], html.dark [class*="text-teal-"] { color: rgb(var(--success)) !important; }
+html.dark [class*="text-rose-"], html.dark [class*="text-red-"], html.dark [class*="text-pink-"] { color: rgb(var(--brand-400)) !important; }
+html.dark [class*="text-amber-"], html.dark [class*="text-orange-"] { color: rgb(var(--warning)) !important; }
+html.dark [class*="text-yellow-"] { color: rgb(var(--accent)) !important; }
+html.dark [class*="text-cyan-"], html.dark [class*="text-sky-"], html.dark [class*="text-blue-"], html.dark [class*="text-indigo-"] { color: rgb(var(--info)) !important; }
+html.dark [class*="bg-green-500/"], html.dark [class*="bg-emerald-"] { background-color: rgb(var(--success) / 0.12) !important; }
+html.dark [class*="bg-blue-500/"] { background-color: rgba(255,255,255,0.06) !important; }
+html.dark [class*="border-green-"] { border-color: rgb(var(--success) / 0.5) !important; }
+html.dark [class*="border-blue-"] { border-color: rgba(255,255,255,0.18) !important; }
+html.dark [class*="ring-emerald-"] { --tw-ring-color: rgb(var(--success)) !important; }
+html.dark [class*="ring-rose-"] { --tw-ring-color: rgb(var(--danger)) !important; }
+
+/* Badges */
+html.dark .badge-success { background: rgb(var(--success) / 0.14); color: rgb(var(--success)); }
+html.dark .badge-warning { background: rgb(var(--warning) / 0.15); color: rgb(var(--warning)); }
+html.dark .badge-danger  { background: rgb(var(--danger) / 0.20);  color: rgb(var(--brand-300)); }
+html.dark .badge-info    { background: rgba(255,255,255,0.08);     color: #e5e5e5; }
+html.dark .badge-gray    { background: rgba(255,255,255,0.06);     color: #a3a3a3; }
+html.dark .badge-crystal { background: rgb(var(--brand-600) / 0.20); color: rgb(var(--brand-300)); }
+
+/* Buttons */
+html.dark .btn-success { background: linear-gradient(135deg, rgb(var(--accent)), #d9b62b); color: #111; box-shadow: 0 4px 15px rgb(var(--accent) / 0.25); }
+html.dark .btn-warning { background: transparent; color: rgb(var(--accent)); border: 2px solid rgb(var(--accent) / 0.7); box-shadow: none; }
+html.dark .btn-danger  { background: linear-gradient(135deg, rgb(var(--brand-600)), rgb(var(--brand-800))); box-shadow: 0 4px 15px rgb(var(--brand-600) / 0.35); }
+
+/* Neutral (not blue-grey) surfaces */
+html.dark .bg-slate-800, html.dark .bg-gray-800 { background-color: #1f1f1f !important; }
+html.dark .bg-gray-900 { background-color: #141414 !important; }
+html.dark .bg-gray-700 { background-color: #2a2a2a !important; }
