@@ -215,6 +215,11 @@ body {
   grid-template-columns: repeat(auto-fill, minmax(140px,1fr));
   gap: 10px;
 }
+@media (max-width: 767.98px) {
+  .pos-product-grid { grid-template-columns: repeat(auto-fill, minmax(104px,1fr)); gap: 8px; }
+  .product-card { padding: 8px !important; }
+  .product-card:active { transform: scale(0.96); }
+}
 
 /* Scrollbar */
 ::-webkit-scrollbar { width:6px; height:6px; }

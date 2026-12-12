@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\SalaryPayment;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -98,6 +99,28 @@ class ServiceDashboardController extends Controller
             ->whereNull('order_items.unit_cost')->whereNull('products.service_cost')
             ->count();
 
+        // Net profit for the business: gross profit from services and products,
+        // less worker salaries paid in the period.
+        $goods = OrderItem::query()
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->join('products', 'products.id', '=', 'order_items.product_id')
+            ->leftJoin('product_batches', 'product_batches.id', '=', 'order_items.batch_id')
+            ->where(fn ($q) => $q->whereNull('products.type')->orWhere('products.type', '!=', Product::TYPE_SERVICE))
+            ->whereIn('orders.status', self::EARNED)
+            ->whereBetween('orders.created_at', [$from, $to])
+            ->selectRaw("COALESCE(SUM($revenue),0) as revenue,
+                COALESCE(SUM(COALESCE(order_items.unit_cost, product_batches.cost_price, 0) * $netQty),0) as cost")
+            ->first();
+
+        $net = (object) [
+            'service_profit' => $totals->profit,
+            'product_revenue'=> (float) $goods->revenue,
+            'product_profit' => (float) $goods->revenue - (float) $goods->cost,
+            'salaries'       => SalaryPayment::totalBetween($from, $to),
+        ];
+        $net->gross  = $net->service_profit + $net->product_profit;
+        $net->profit = $net->gross - $net->salaries;
+
         // Daily trend
         $daily = $lines()->whereIn('orders.status', self::EARNED)
             ->groupBy(DB::raw('DATE(orders.created_at)'))
@@ -132,6 +155,7 @@ class ServiceDashboardController extends Controller
             'missingCost' => $missingCost,
             'trend'       => $trend,
             'recent'      => $recent,
+            'net'         => $net,
         ]);
     }
 }

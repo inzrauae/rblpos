@@ -319,7 +319,7 @@
                 </div>
                 <div class="p-4 rounded-xl" style="background:rgb(var(--brand-500) / 0.05);border:1px solid rgb(var(--brand-500) / 0.1);">
                     <p class="text-xs font-semibold mb-3" style="color:var(--text-muted)">Customer Tier Thresholds (Total Spent)</p>
-                    <div class="grid grid-cols-3 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         @foreach([['silver_threshold','Silver','#6b7280'],['gold_threshold','Gold','#d97706'],['platinum_threshold','Platinum','#7c3aed']] as [$k,$l,$c])
                         <div>
                             <label class="block text-xs mb-1 font-semibold" style="color:{{ $c }}">{{ $l }}</label>
@@ -346,7 +346,7 @@
                     </button>
                 </div>
                 <div x-show="showAddForm" x-transition class="p-5 border-b" style="border-color:var(--border);background:rgb(var(--brand-500) / 0.03);">
-                    <div class="grid grid-cols-3 gap-3 items-end">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                         <div>
                             <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Category Name *</label>
                             <input type="text" x-model="newCat.name" @input="autoPrefix()" class="input-crystal py-2" placeholder="e.g. Dinnerware">

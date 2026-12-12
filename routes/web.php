@@ -44,6 +44,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/',                  [POSController::class, 'index'])->name('index');
         Route::get('/products',          [POSController::class, 'getProducts'])->name('products');
         Route::post('/order',            [POSController::class, 'placeOrder'])->name('order');
+        Route::post('/promotion-preview', [POSController::class, 'previewPromotion'])->name('promotion-preview');
         Route::get('/receipt/{orderId}', [POSController::class, 'getOrderReceipt'])->name('receipt');
     });
 
@@ -83,6 +84,16 @@ Route::middleware('auth')->group(function () {
 
         // Services dashboard (revenue, cost, profit)
         Route::get('/services/dashboard', [\App\Http\Controllers\ServiceDashboardController::class, 'index'])->name('services.dashboard');
+
+        // Edit an invoice
+        Route::get('/orders/{order}/edit', [OrderController::class, 'edit'])->name('orders.edit');
+        Route::put('/orders/{order}',      [OrderController::class, 'update'])->name('orders.update');
+
+        // Worker salaries (deducted from profit)
+        Route::get('/salaries',              [\App\Http\Controllers\SalaryController::class, 'index'])->name('salaries.index');
+        Route::post('/salaries',             [\App\Http\Controllers\SalaryController::class, 'store'])->name('salaries.store');
+        Route::put('/salaries/{salary}',     [\App\Http\Controllers\SalaryController::class, 'update'])->name('salaries.update');
+        Route::delete('/salaries/{salary}',  [\App\Http\Controllers\SalaryController::class, 'destroy'])->name('salaries.destroy');
 
         // Products
         Route::resource('products', ProductController::class);

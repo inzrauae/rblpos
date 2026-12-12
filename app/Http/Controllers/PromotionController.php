@@ -13,8 +13,8 @@ class PromotionController extends Controller
     public function index(Request $request)
     {
         $promotions = Promotion::when($request->status, function ($q, $s) {
-                if ($s === 'active')   $q->where('is_active', true)->where('end_date', '>=', now());
-                if ($s === 'inactive') $q->where(fn($q2) => $q2->where('is_active', false)->orWhere('end_date', '<', now()));
+                if ($s === 'active')   $q->where('is_active', true)->where(fn($q2) => $q2->whereNull('end_date')->orWhereDate('end_date', '>=', now()));
+                if ($s === 'inactive') $q->where(fn($q2) => $q2->where('is_active', false)->orWhereDate('end_date', '<', now()));
                 if ($s === 'upcoming') $q->where('start_date', '>', now());
             })
             ->when($request->type, fn($q,$t) => $q->where('type', $t))
@@ -23,8 +23,8 @@ class PromotionController extends Controller
 
         $stats = [
             'total'    => Promotion::count(),
-            'active'   => Promotion::where('is_active', true)->where('end_date', '>=', now())->count(),
-            'expired'  => Promotion::where('end_date', '<', now())->count(),
+            'active'   => Promotion::where('is_active', true)->where(fn($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', now()))->count(),
+            'expired'  => Promotion::whereDate('end_date', '<', now())->count(),
             'upcoming' => Promotion::where('start_date', '>', now())->count(),
         ];
 
@@ -40,29 +40,7 @@ class PromotionController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'name'                   => 'required|string|max:255',
-            'code'                   => 'nullable|string|unique:promotions',
-            'type'                   => 'required|in:percentage,fixed_amount,buy_x_get_y,package,category_discount,min_purchase',
-            'value'                  => 'required|numeric|min:0',
-            'applicable_to'          => 'required|in:all,category,product,customer_tier',
-            'start_date'             => 'required|date',
-            'end_date'               => 'required|date|after_or_equal:start_date',
-            'is_active'              => 'boolean',
-            'max_usage'              => 'nullable|integer|min:1',
-            'max_usage_per_customer' => 'nullable|integer|min:1',
-            'min_purchase_amount'    => 'nullable|numeric|min:0',
-            'buy_quantity'           => 'nullable|integer|min:1',
-            'get_quantity'           => 'nullable|integer|min:1',
-            'description'            => 'nullable|string',
-        ]);
-
-        $data['category_ids']   = $request->input('category_ids', []);
-        $data['product_ids']    = $request->input('product_ids', []);
-        $data['customer_tiers'] = $request->input('customer_tiers', []);
-        $data['is_active']      = $request->boolean('is_active', true);
-
-        Promotion::create($data);
+        Promotion::create($this->validated($request));
         return redirect()->route('promotions.index')->with('success', '✅ Promotion created!');
     }
 
@@ -75,25 +53,51 @@ class PromotionController extends Controller
 
     public function update(Request $request, Promotion $promotion)
     {
+        $promotion->update($this->validated($request, $promotion));
+        return redirect()->route('promotions.index')->with('success', '✅ Promotion updated!');
+    }
+
+    /** One set of rules for create and edit, matching what the form sends. */
+    private function validated(Request $request, ?Promotion $promotion = null): array
+    {
+        $type = $request->input('type');
+
         $data = $request->validate([
             'name'                   => 'required|string|max:255',
-            'code'                   => 'nullable|string|unique:promotions,code,'.$promotion->id,
-            'value'                  => 'required|numeric|min:0',
-            'applicable_to'          => 'required|in:all,category,product,customer_tier',
-            'start_date'             => 'required|date',
-            'end_date'               => 'required|date|after_or_equal:start_date',
+            'code'                   => ['nullable', 'string', 'max:50', \Illuminate\Validation\Rule::unique('promotions', 'code')->ignore($promotion?->id)],
+            'type'                   => 'required|in:percentage,fixed_amount,buy_x_get_y,category_discount,min_purchase',
+            'value'                  => [$type === 'buy_x_get_y' ? 'nullable' : 'required', 'numeric', 'min:0',
+                                         in_array($type, ['percentage', 'category_discount']) ? 'max:100' : 'max:99999999'],
+            'applicable_to'          => 'nullable|in:all,category,product,customer_tier',
+            'category_ids'           => [$type === 'category_discount' || $request->applicable_to === 'category' ? 'required' : 'nullable', 'array'],
+            'category_ids.*'         => 'integer|exists:categories,id',
+            'product_ids'            => [$type !== 'category_discount' && $request->applicable_to === 'product' ? 'required' : 'nullable', 'array'],
+            'product_ids.*'          => 'integer|exists:products,id',
+            'customer_tiers'         => [$type !== 'category_discount' && $request->applicable_to === 'customer_tier' ? 'required' : 'nullable', 'array'],
+            'customer_tiers.*'       => 'in:bronze,silver,gold,platinum',
+            'start_date'             => 'nullable|date',
+            'end_date'               => 'nullable|date|after_or_equal:start_date',
             'max_usage'              => 'nullable|integer|min:1',
-            'min_purchase_amount'    => 'nullable|numeric|min:0',
+            'max_usage_per_customer' => 'nullable|integer|min:1',
+            'min_purchase_amount'    => [$type === 'min_purchase' ? 'required' : 'nullable', 'numeric', 'min:0'],
+            'buy_quantity'           => [$type === 'buy_x_get_y' ? 'required' : 'nullable', 'integer', 'min:1'],
+            'get_quantity'           => [$type === 'buy_x_get_y' ? 'required' : 'nullable', 'integer', 'min:1'],
             'description'            => 'nullable|string',
+        ], [
+            'category_ids.required'   => 'Tick at least one category.',
+            'product_ids.required'    => 'Tick at least one product or service.',
+            'customer_tiers.required' => 'Tick at least one customer tier.',
         ]);
 
-        $data['category_ids']   = $request->input('category_ids', []);
-        $data['product_ids']    = $request->input('product_ids', []);
+        $data['value']          = (float) ($data['value'] ?? 0);
+        $data['code']           = ($data['code'] ?? null) ?: null;
+        $data['applicable_to']  = $type === 'category_discount' ? 'category' : ($data['applicable_to'] ?? 'all');
+        $data['category_ids']   = array_map('intval', $request->input('category_ids', []));
+        $data['product_ids']    = array_map('intval', $request->input('product_ids', []));
         $data['customer_tiers'] = $request->input('customer_tiers', []);
         $data['is_active']      = $request->boolean('is_active');
 
-        $promotion->update($data);
-        return redirect()->route('promotions.index')->with('success', '✅ Promotion updated!');
+        return $data;
     }
 
     public function destroy(Promotion $promotion)

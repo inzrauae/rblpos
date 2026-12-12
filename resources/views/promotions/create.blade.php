@@ -4,8 +4,3 @@
 @section('content')
 @include('promotions._form')
 @endsection
-@push('scripts')
-<script>
-function promoForm(initialType) { return { promoType: initialType }; }
-</script>
-@endpush

@@ -1,7 +1,7 @@
 <div class="max-w-2xl mx-auto">
     <form method="POST"
           action="{{ isset($promotion) ? route('promotions.update', $promotion) : route('promotions.store') }}"
-          x-data="promoForm('{{ old('type', $promotion->type ?? 'percentage') }}')"
+          x-data="{ promoType: @js(old('type', $promotion->type ?? 'percentage')), appliesTo: @js(old('applicable_to', $promotion->applicable_to ?? 'all')) }"
           class="space-y-4">
         @csrf
         @if(isset($promotion)) @method('PUT') @endif
@@ -46,8 +46,8 @@
                     </label>
                     <input type="number" name="value" value="{{ old('value', $promotion->value ?? '') }}" step="0.01" min="0" class="input-crystal">
                 </div>
-                <div x-show="promoType==='min_purchase'">
-                    <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Minimum Purchase</label>
+                <div x-show="promoType!=='buy_x_get_y'">
+                    <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Minimum Purchase<span x-show="promoType!=='min_purchase'"> (optional)</span></label>
                     <input type="number" name="min_purchase_amount" value="{{ old('min_purchase_amount', $promotion->min_purchase_amount ?? '') }}" step="0.01" min="0" class="input-crystal">
                 </div>
                 <div x-show="promoType==='buy_x_get_y'" class="col-span-2 grid grid-cols-2 gap-3">
@@ -59,6 +59,47 @@
                         <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Get Quantity *</label>
                         <input type="number" name="get_quantity" value="{{ old('get_quantity', $promotion->get_quantity ?? '') }}" min="1" class="input-crystal">
                     </div>
+                </div>
+            </div>
+        </div>
+
+        @php
+            $selCats  = array_map('intval', old('category_ids', $promotion->category_ids ?? []));
+            $selProds = array_map('intval', old('product_ids', $promotion->product_ids ?? []));
+            $selTiers = old('customer_tiers', $promotion->customer_tiers ?? []);
+        @endphp
+        <div class="glass-card p-6 space-y-4">
+            <h3 class="font-bold text-base" style="color:var(--text-primary)">🎯 Applies To</h3>
+            <div x-show="promoType!=='category_discount'">
+                <select name="applicable_to" x-model="appliesTo" class="input-crystal">
+                    <option value="all">Everything in the cart</option>
+                    <option value="category">Only some categories</option>
+                    <option value="product">Only some products / services</option>
+                    <option value="customer_tier">Only some customer tiers</option>
+                </select>
+            </div>
+            <div x-show="appliesTo==='category' || promoType==='category_discount'">
+                <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Categories (tick at least one)</label>
+                <div class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+                    @foreach($categories as $c)
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="category_ids[]" value="{{ $c->id }}" @checked(in_array($c->id, $selCats)) class="accent-crystal-600"> {{ $c->name }}</label>
+                    @endforeach
+                </div>
+            </div>
+            <div x-show="appliesTo==='product' && promoType!=='category_discount'">
+                <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Products / services (tick at least one)</label>
+                <div class="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto">
+                    @foreach($products as $p)
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="product_ids[]" value="{{ $p->id }}" @checked(in_array($p->id, $selProds)) class="accent-crystal-600"> {{ $p->name }}</label>
+                    @endforeach
+                </div>
+            </div>
+            <div x-show="appliesTo==='customer_tier' && promoType!=='category_discount'">
+                <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Customer tiers (the customer must be picked at the POS)</label>
+                <div class="flex flex-wrap gap-4">
+                    @foreach(['bronze','silver','gold','platinum'] as $t)
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="customer_tiers[]" value="{{ $t }}" @checked(in_array($t, $selTiers)) class="accent-crystal-600"> {{ ucfirst($t) }}</label>
+                    @endforeach
                 </div>
             </div>
         </div>
@@ -77,6 +118,10 @@
                 <div>
                     <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Max Usage (blank = unlimited)</label>
                     <input type="number" name="max_usage" value="{{ old('max_usage', $promotion->max_usage ?? '') }}" min="1" class="input-crystal">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1.5" style="color:var(--text-muted)">Max uses per customer (blank = unlimited)</label>
+                    <input type="number" name="max_usage_per_customer" value="{{ old('max_usage_per_customer', $promotion->max_usage_per_customer ?? '') }}" min="1" class="input-crystal">
                 </div>
                 <div class="flex items-center gap-3 pt-5">
                     <label class="flex items-center gap-2 cursor-pointer">

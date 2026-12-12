@@ -11,7 +11,8 @@ class Order extends Model
     protected $fillable = [
         'order_number','customer_id','customer_name','subtotal',
         'item_discounts','cart_discount','promotion_discount',
-        'tax','total','amount_paid','change_given','status','notes','cashier_name'
+        'tax','total','amount_paid','change_given','status','notes','cashier_name',
+        'edited_at','edited_by','promotion_id'
     ];
 
     protected $casts = [
@@ -23,6 +24,7 @@ class Order extends Model
         'total'              => 'float',
         'amount_paid'        => 'float',
         'change_given'       => 'float',
+        'edited_at'          => 'datetime',
     ];
 
     public function customer(): BelongsTo
@@ -38,6 +40,11 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(OrderPayment::class);
+    }
+
+    public function promotion(): BelongsTo
+    {
+        return $this->belongsTo(Promotion::class);
     }
 
     public function returns(): HasMany

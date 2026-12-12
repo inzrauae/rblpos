@@ -68,7 +68,7 @@
             </div>
 
             {{-- Add row --}}
-            <div class="grid grid-cols-6 gap-2 mb-4 p-3 rounded-xl" style="background:rgb(var(--brand-500) / 0.05);border:1px solid rgb(var(--brand-500) / 0.15);">
+            <div class="grid grid-cols-2 md:grid-cols-6 gap-2 mb-4 p-3 rounded-xl" style="background:rgb(var(--brand-500) / 0.05);border:1px solid rgb(var(--brand-500) / 0.15);">
                 <div class="col-span-2">
                     <label class="text-xs font-semibold block mb-1" style="color:var(--text-muted)">Product</label>
                     <select x-model="newItem.product_id" class="input-crystal py-1.5 w-full text-sm">

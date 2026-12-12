@@ -8,13 +8,13 @@
 <button onclick="window.dispatchEvent(new CustomEvent('open-return-panel'))"
         class="btn-outline flex items-center gap-2">
     <i class="ph ph-arrow-counter-clockwise" style="font-size:16px;color:rgb(var(--danger));"></i>
-    Process Return
+    <span class="max-md:hidden">Process</span> Return
     <kbd class="text-[10px] opacity-50 font-mono ml-1">F4</kbd>
 </button>
 @endsection
 
 @section('content')
-<div x-data="posTerminal()" x-init="init()" class="flex gap-4 h-[calc(100vh-140px)]"
+<div x-data="posTerminal()" x-init="init()" class="flex flex-col md:flex-row gap-3 md:gap-4 md:h-[calc(100vh-140px)] {{ $posMode === 'keyboard' ? '' : 'max-md:pb-24' }}"
      @open-return-panel.window="showReturnPanel=true; $nextTick(()=>$refs.returnSearchInput?.focus())"
      @keydown.f1.window.prevent="openPaymentModal()"
      @keydown.f2.window.prevent="clearCart()"
@@ -273,7 +273,7 @@
         </div>
 
         {{-- ─ Cart Table + Summary ─ --}}
-        <div class="flex gap-4 flex-1 min-h-0">
+        <div class="flex flex-col md:flex-row gap-3 md:gap-4 flex-1 min-h-0">
 
             {{-- Wide Cart Items Table --}}
             <div class="glass-card flex-1 flex flex-col overflow-hidden min-w-0">
@@ -296,8 +296,8 @@
                 </div>
 
                 {{-- Wide cart table --}}
-                <div x-show="cart.length>0" class="flex-1 overflow-y-auto">
-                    <table class="w-full">
+                <div x-show="cart.length>0" class="flex-1 overflow-y-auto overflow-x-auto">
+                    <table class="w-full min-w-[640px]">
                         <thead class="sticky top-0 z-10" style="background:var(--bg-card);">
                             <tr class="text-xs font-semibold border-b" style="color:var(--text-muted);border-color:var(--border);">
                                 <th class="text-left px-4 py-2.5 w-8">#</th>
@@ -325,7 +325,12 @@
                                             <button @click="changeQty(idx,-1)"
                                                     class="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-sm"
                                                     style="background:rgb(var(--danger) / 0.1);color:rgb(var(--danger));">−</button>
-                                            <span class="w-8 text-center font-bold text-sm" style="color:var(--text-primary)" x-text="item.qty"></span>
+                                            <input type="number" inputmode="numeric" min="1" step="1" :value="item.qty"
+                                                   @focus="$event.target.select()"
+                                                   @change="setQty(idx, $event.target.value); $event.target.value = item.qty"
+                                                   @keydown.enter.prevent="$event.target.blur()"
+                                                   class="w-14 text-center font-bold text-sm rounded-lg px-1 py-1 outline-none"
+                                                   style="background:rgb(var(--brand-500) / 0.08);border:1px solid rgb(var(--brand-500) / 0.2);color:var(--text-primary)">
                                             <button @click="changeQty(idx,1)"
                                                     class="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-sm"
                                                     style="background:rgb(var(--success) / 0.1);color:rgb(var(--success));">+</button>
@@ -363,7 +368,7 @@
             </div>
 
             {{-- Summary Sidebar --}}
-            <div class="flex flex-col gap-3 w-72 flex-shrink-0">
+            <div class="flex flex-col gap-3 w-full md:w-72 flex-shrink-0">
 
                 {{-- Customer Search --}}
                 <div class="glass-card p-3">
@@ -424,7 +429,23 @@
                                 <option value="percent">%</option>
                             </select>
                         </div>
-                        <div class="flex justify-between text-sm" style="color:var(--text-muted)" x-show="taxAmount>0">
+                        <div class="space-y-1" x-show="promotions.length>0">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm flex-1" style="color:var(--text-muted)">🏷️ Promotion</span>
+                        <select x-model="promotionId" class="text-xs rounded-lg px-1 py-1 outline-none" style="background:rgb(var(--brand-500) / 0.08);border:1px solid rgb(var(--brand-500) / 0.2);color:var(--text-primary);max-width:180px">
+                            <option value="">None</option>
+                            <template x-for="p in promotions" :key="p.id">
+                                <option :value="String(p.id)" x-text="p.name + (p.code ? ' (' + p.code + ')' : '')"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="flex justify-between text-sm" x-show="promoOk && totalPromoDiscount>0">
+                        <span class="text-emerald-600">Promotion discount</span>
+                        <span class="text-rose-500" x-text="'− '+formatCurrency(totalPromoDiscount)"></span>
+                    </div>
+                    <p class="text-[11px] text-amber-600" x-show="promotionId && !promoOk && promoMessage" x-text="promoMessage"></p>
+                </div>
+                <div class="flex justify-between text-sm" style="color:var(--text-muted)" x-show="taxAmount>0">
                             <span>Tax ({{ $settings['tax_rate'] ?? 0 }}%)</span>
                             <span x-text="formatCurrency(taxAmount)"></span>
                         </div>
@@ -451,10 +472,10 @@
     @else
     {{-- ══════ VISUAL GRID MODE: product grid + cart sidebar ══════ --}}
 
-    {{-- ─ Product Panel ─ --}}
-    <div class="flex flex-col flex-1 min-w-0 gap-3">
+    {{-- ─ Product Panel (phone: "Products" tab) ─ --}}
+    <div class="flex flex-col flex-1 min-w-0 gap-3" :class="mobileTab==='cart' ? 'max-md:hidden' : ''">
         <div class="glass-card p-3 flex flex-wrap gap-2 items-center">
-            <div class="relative flex-1 min-w-40">
+            <div class="relative flex-1 min-w-40 max-md:w-full max-md:flex-none">
                 <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2" style="font-size:16px;color:var(--text-muted);"></i>
                 <input type="text"
                        x-model.debounce.300ms="search"
@@ -462,7 +483,7 @@
                        placeholder="Search products or SKU…"
                        class="input-crystal pl-9 py-2">
             </div>
-            <div class="flex gap-1.5 flex-wrap">
+            <div class="flex gap-1.5 md:flex-wrap max-md:w-full max-md:overflow-x-auto no-scrollbar [&>*]:flex-shrink-0">
                 <button @click="selectedCategory=null; loadProducts()"
                         :class="selectedCategory===null ? 'btn-crystal btn-sm' : 'btn-outline btn-sm'">All</button>
                 @foreach($categories as $cat)
@@ -474,7 +495,7 @@
             </div>
         </div>
 
-        <div class="glass-card flex-1 overflow-y-auto p-3">
+        <div class="glass-card flex-1 md:overflow-y-auto p-3">
             <div x-show="loading" class="flex items-center justify-center h-40">
                 <i class="ph ph-circle-notch animate-spin" style="font-size:32px;color:var(--text-muted);"></i>
             </div>
@@ -512,7 +533,7 @@
     </div>
 
     {{-- ── RIGHT: Cart Sidebar ── --}}
-    <div class="flex flex-col w-96 flex-shrink-0 gap-3">
+    <div class="flex flex-col w-full md:w-96 flex-shrink-0 gap-3" :class="mobileTab==='products' ? 'max-md:hidden' : ''">
 
         {{-- Customer Selector --}}
         <div class="glass-card p-3">
@@ -596,7 +617,12 @@
                                 <button @click="changeQty(idx,-1)"
                                         class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold transition-colors hover:bg-rose-100 dark:hover:bg-rose-900/30"
                                         style="background:rgb(var(--danger) / 0.1);color:rgb(var(--danger));">−</button>
-                                <span class="w-7 text-center text-xs font-bold" style="color:var(--text-primary)" x-text="item.qty"></span>
+                                <input type="number" inputmode="numeric" min="1" step="1" :value="item.qty"
+                                       @focus="$event.target.select()"
+                                       @change="setQty(idx, $event.target.value); $event.target.value = item.qty"
+                                       @keydown.enter.prevent="$event.target.blur()"
+                                       class="w-14 text-center text-xs font-bold rounded-lg px-1 py-1 outline-none"
+                                       style="background:rgb(var(--brand-500) / 0.08);border:1px solid rgb(var(--brand-500) / 0.2);color:var(--text-primary)">
                                 <button @click="changeQty(idx,1)"
                                         class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold transition-colors hover:bg-emerald-100 dark:hover:bg-emerald-900/30"
                                         style="background:rgb(var(--success) / 0.1);color:rgb(var(--success));">+</button>
@@ -634,6 +660,22 @@
                         <option value="percent">%</option>
                     </select>
                 </div>
+                <div class="space-y-1" x-show="promotions.length>0">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs flex-1" style="color:var(--text-muted)">🏷️ Promotion</span>
+                        <select x-model="promotionId" class="text-xs rounded-lg px-1 py-1 outline-none" style="background:rgb(var(--brand-500) / 0.08);border:1px solid rgb(var(--brand-500) / 0.2);color:var(--text-primary);max-width:180px">
+                            <option value="">None</option>
+                            <template x-for="p in promotions" :key="p.id">
+                                <option :value="String(p.id)" x-text="p.name + (p.code ? ' (' + p.code + ')' : '')"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="flex justify-between text-xs" x-show="promoOk && totalPromoDiscount>0">
+                        <span class="text-emerald-600">Promotion discount</span>
+                        <span class="text-rose-500" x-text="'− '+formatCurrency(totalPromoDiscount)"></span>
+                    </div>
+                    <p class="text-[11px] text-amber-600" x-show="promotionId && !promoOk && promoMessage" x-text="promoMessage"></p>
+                </div>
                 <div class="flex justify-between text-xs" style="color:var(--text-muted)" x-show="taxAmount>0">
                     <span>Tax ({{ $settings['tax_rate'] ?? 0 }}%)</span>
                     <span x-text="formatCurrency(taxAmount)"></span>
@@ -651,7 +693,7 @@
                         class="btn-crystal btn-lg col-span-2"
                         :class="cart.length===0 ? 'opacity-50 cursor-not-allowed':''">
                     <i class="ph ph-credit-card" style="font-size:16px;"></i> Process Payment
-                    <span class="text-xs opacity-60 ml-1">(F1)</span>
+                    <span class="kbd-hint text-xs opacity-60 ml-1">(F1)</span>
                 </button>
                 <button @click="holdBill()"
                         :disabled="cart.length===0"
@@ -659,7 +701,7 @@
                         :class="cart.length===0 ? 'opacity-50 cursor-not-allowed':''"
                         title="Hold Bill (F7)">
                     ⏸️ Hold
-                    <span class="text-xs opacity-50">(F7)</span>
+                    <span class="kbd-hint text-xs opacity-50">(F7)</span>
                 </button>
                 <button @click="recallBill()"
                         class="btn-outline py-2 text-sm flex items-center justify-center gap-1 relative"
@@ -668,14 +710,42 @@
                     <span x-show="heldBills.length>0"
                           class="absolute -top-1 -right-1 w-4 h-4 rounded-full text-white text-xs flex items-center justify-center font-bold"
                           style="background:rgb(var(--warning));" x-text="heldBills.length"></span>
-                    <span class="text-xs opacity-50">(F8)</span>
+                    <span class="kbd-hint text-xs opacity-50">(F8)</span>
                 </button>
-                <button @click="showShortcutHelp=true" class="btn-outline py-1.5 text-xs col-span-2" style="opacity:0.5;">
+                <button @click="showShortcutHelp=true" class="btn-outline py-1.5 text-xs col-span-2 max-md:hidden" style="opacity:0.5;">
                     ⌨️ Keyboard Shortcuts (F12 / ?)
                 </button>
             </div>
         </div>
     </div>{{-- /Cart Sidebar --}}
+
+    {{-- ─ Phone checkout bar: switch between Products and Cart, then pay ─ --}}
+    <div class="md:hidden fixed left-0 right-0 bottom-0 z-40 px-3 pt-2"
+         style="padding-bottom:calc(10px + env(safe-area-inset-bottom));background:var(--bg-card);border-top:1px solid var(--border);box-shadow:0 -6px 24px rgba(0,0,0,.25);">
+        <div class="flex items-center gap-2">
+            <button type="button" x-show="mobileTab==='cart'" @click="mobileTab='products'; window.scrollTo({top:0})"
+                    class="btn-outline py-3 px-4 flex items-center gap-1"><i class="ph ph-squares-four"></i> Items</button>
+            <button type="button" x-show="mobileTab==='products'" @click="mobileTab='cart'; window.scrollTo({top:0})"
+                    class="flex-1 flex items-center justify-between gap-3 rounded-2xl px-4 py-3"
+                    style="background:rgb(var(--brand-500) / 0.1);border:1px solid rgb(var(--brand-500) / 0.25);">
+                <span class="flex items-center gap-2 font-semibold text-sm" style="color:var(--text-primary)">
+                    <span class="relative">
+                        <i class="ph ph-shopping-cart" style="font-size:22px;"></i>
+                        <span x-show="cartCount>0" x-text="cartCount"
+                              class="absolute -top-2 -right-3 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center"
+                              style="background:rgb(var(--brand-600));"></span>
+                    </span>
+                    <span class="ml-2">View cart</span>
+                </span>
+                <span class="font-bold text-base text-crystal-600 dark:text-crystal-400" x-text="formatCurrency(grandTotal)"></span>
+            </button>
+            <button type="button" x-show="mobileTab==='cart'" @click="openPaymentModal()" :disabled="cart.length===0"
+                    class="btn-crystal flex-1 py-3 flex items-center justify-center gap-2 font-bold"
+                    :class="cart.length===0 ? 'opacity-50' : ''">
+                <i class="ph ph-credit-card"></i> Pay <span x-text="formatCurrency(grandTotal)"></span>
+            </button>
+        </div>
+    </div>
 
     @endif{{-- /mode --}}
 
@@ -694,9 +764,9 @@
                         <span>Items (<span x-text="cart.length"></span>)</span>
                         <span x-text="formatCurrency(subtotal)"></span>
                     </div>
-                    <div class="flex justify-between text-sm" style="color:var(--text-muted)" x-show="totalItemDiscount+cartDiscountAmount>0">
+                    <div class="flex justify-between text-sm" style="color:var(--text-muted)" x-show="totalItemDiscount+totalPromoDiscount+cartDiscountAmount>0">
                         <span>Discount</span>
-                        <span class="text-rose-500" x-text="'− '+formatCurrency(totalItemDiscount+cartDiscountAmount)"></span>
+                        <span class="text-rose-500" x-text="'− '+formatCurrency(totalItemDiscount+totalPromoDiscount+cartDiscountAmount)"></span>
                     </div>
                     <div class="flex justify-between text-sm" style="color:var(--text-muted)" x-show="taxAmount>0">
                         <span>Tax</span>
@@ -714,8 +784,8 @@
 
                     <div class="space-y-2">
                         <template x-for="(pmt, i) in payments" :key="i">
-                            <div class="flex items-center gap-2">
-                                <div class="grid grid-cols-4 gap-1.5 flex-1">
+                            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                                <div class="grid grid-cols-4 gap-1.5 w-full sm:w-auto sm:flex-1">
                                     <button class="pay-btn" :class="pmt.method==='cash'?'selected':''" @click="pmt.method='cash'">
                                         💵<span>Cash</span>
                                     </button>
@@ -733,7 +803,7 @@
                                        x-model.number="pmt.amount"
                                        min="0" step="0.01"
                                        placeholder="Amount"
-                                       class="input-crystal w-28 py-2 text-right">
+                                       class="input-crystal flex-1 sm:flex-none sm:w-28 py-2 text-right">
                                 <button x-show="payments.length>1" @click="payments.splice(i,1)"
                                         class="btn-danger btn-sm flex-shrink-0">✕</button>
                             </div>
@@ -965,10 +1035,22 @@ function posTerminal() {
         showCustomerDropdown: false,
         selectedCustomer: null,
 
+        // Phone layout: which tab is showing (products / cart)
+        mobileTab: 'products',
+        get cartCount() { return this.cart.reduce((n, i) => n + (+i.qty || 0), 0); },
+
         // Cart
         cart: [],
         cartDiscount: 0,
         cartDiscountType: 'fixed',
+
+        // Promotions (worked out by the server; see PromotionCalculator)
+        promotions: @json($promotions),
+        promotionId: '',
+        promoMap: {},
+        promoOk: false,
+        promoMessage: '',
+        promoSeq: 0,
 
         // Payment modal
         showPaymentModal: false,
@@ -1020,7 +1102,7 @@ function posTerminal() {
         },
 
         // Config
-        taxRate: {{ ($settings['tax_rate'] ?? 0) }},
+        taxRate: {{ (float) ($settings['tax_rate'] ?? 0) }},
         taxEnabled: {{ ($settings['tax_enabled'] ?? '0') === '1' ? 'true' : 'false' }},
         currencySymbol: '{{ $settings['currency_symbol'] ?? 'Rs.' }}',
 
@@ -1029,19 +1111,20 @@ function posTerminal() {
             return this.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
         },
         get totalItemDiscount() {
-            return this.cart.reduce((sum, item) => {
-                const d = item.discountType === 'percent'
-                    ? (item.price * item.qty * item.discount / 100)
-                    : (item.discount * item.qty);
-                return sum + d;
-            }, 0);
+            return this.cart.reduce((sum, item) => sum + this.unitDiscount(item) * item.qty, 0);
+        },
+        get totalPromoDiscount() {
+            return this.cart.reduce((sum, item) => sum + this.promoUnit(item) * item.qty, 0);
         },
         get cartDiscountAmount() {
-            if (this.cartDiscountType === 'percent') return this.subtotal * this.cartDiscount / 100;
-            return this.cartDiscount;
+            const raw = parseFloat(this.cartDiscount) || 0;
+            const amt = this.cartDiscountType === 'percent' ? this.subtotal * raw / 100 : raw;
+            // Never more than what is left after item and promotion discounts.
+            const left = Math.max(0, this.subtotal - this.totalItemDiscount - this.totalPromoDiscount);
+            return Math.round(Math.min(Math.max(0, amt), left) * 100) / 100;
         },
         get taxableAmount() {
-            return Math.max(0, this.subtotal - this.totalItemDiscount - this.cartDiscountAmount);
+            return Math.max(0, this.subtotal - this.totalItemDiscount - this.totalPromoDiscount - this.cartDiscountAmount);
         },
         get taxAmount() {
             return this.taxEnabled ? Math.round(this.taxableAmount * this.taxRate / 100 * 100) / 100 : 0;
@@ -1057,6 +1140,13 @@ function posTerminal() {
             // Load held bills from localStorage
             const saved = localStorage.getItem('pos_held_bills');
             if (saved) { try { this.heldBills = JSON.parse(saved); } catch{} }
+
+            // Re-check the promotion whenever the cart, customer or promotion changes.
+            let promoTimer;
+            const recheck = () => { clearTimeout(promoTimer); promoTimer = setTimeout(() => this.refreshPromotion(), 250); };
+            this.$watch('cart', recheck);
+            this.$watch('selectedCustomer', recheck);
+            this.$watch('promotionId', recheck);
 
             if (this.posMode === 'visual') {
                 this.loadProducts();
@@ -1118,6 +1208,7 @@ function posTerminal() {
         },
 
         addToCart(product) {
+            if (navigator.vibrate && window.matchMedia('(max-width: 767.98px)').matches) navigator.vibrate(15);
             const existing = this.cart.find(i => i.productId === product.id && i.batchId === product.batch_id);
             if (existing) {
                 if (existing.qty < existing.stock) existing.qty++;
@@ -1144,12 +1235,26 @@ function posTerminal() {
             else if (newQty <= item.stock) item.qty = newQty;
         },
 
+        // Typed quantity: whole number, at least 1, no more than the stock left.
+        setQty(idx, value) {
+            const item = this.cart[idx];
+            let qty = parseInt(value, 10);
+            if (!Number.isFinite(qty) || qty < 1) qty = 1;
+            if (qty > item.stock) {
+                qty = item.stock;
+                alert(`Only ${item.stock} in stock for ${item.name}.`);
+            }
+            item.qty = qty;
+        },
+
         removeItem(idx) { this.cart.splice(idx, 1); },
 
         clearCart() {
             if (confirm('Clear cart?')) {
                 this.cart = [];
                 this.cartDiscount = 0;
+                this.cartDiscountType = 'fixed';
+                this.clearPromotion();
                 this.selectedCustomer = null;
                 this.customerSearch = '';
                 this.scanQuery = '';
@@ -1160,15 +1265,73 @@ function posTerminal() {
 
         recalculate() { /* reactive — nothing needed */ },
 
+        // Discount per unit: blank counts as 0, never below 0 or above the price.
+        unitDiscount(item) {
+            const raw = parseFloat(item.discount) || 0;
+            const d = item.discountType === 'percent' ? item.price * raw / 100 : raw;
+            return Math.round(Math.min(Math.max(0, d), item.price) * 100) / 100;
+        },
+
         getItemTotal(item) {
-            const gross = item.price * item.qty;
-            const disc  = item.discountType === 'percent'
-                ? gross * item.discount / 100
-                : item.discount * item.qty;
-            return Math.max(0, gross - disc);
+            return Math.max(0, (item.price - this.unitDiscount(item) - this.promoUnit(item)) * item.qty);
+        },
+
+        itemKey(item) { return item.productId + '-' + item.batchId; },
+        promoUnit(item) { return this.promoMap[this.itemKey(item)] || 0; },
+
+        clearPromotion() {
+            this.promotionId = '';
+            this.promoMap = {};
+            this.promoOk = false;
+            this.promoMessage = '';
+        },
+
+        // Ask the server what the chosen promotion takes off this cart.
+        async refreshPromotion() {
+            const seq = ++this.promoSeq;
+            if (!this.promotionId || this.cart.length === 0) {
+                this.promoMap = {}; this.promoOk = false; this.promoMessage = '';
+                return;
+            }
+            try {
+                const res = await fetch('{{ route('pos.promotion-preview') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json', 'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                    },
+                    body: JSON.stringify({
+                        promotion_id: this.promotionId,
+                        customer_id:  this.selectedCustomer?.id ?? null,
+                        items: this.cart.map(i => ({
+                            product_id: i.productId, quantity: i.qty,
+                            unit_price: i.price, discount_amount: this.unitDiscount(i),
+                        })),
+                    }),
+                });
+                const data = await res.json();
+                if (seq !== this.promoSeq) return; // a newer check is running
+                const map = {};
+                if (res.ok && data.ok) {
+                    Object.entries(data.discounts || {}).forEach(([idx, d]) => {
+                        const item = this.cart[idx];
+                        if (item) map[this.itemKey(item)] = +d;
+                    });
+                }
+                this.promoMap = map;
+                this.promoOk = !!(res.ok && data.ok);
+                this.promoMessage = data.message || 'Could not apply the promotion.';
+            } catch {
+                if (seq !== this.promoSeq) return;
+                this.promoMap = {}; this.promoOk = false;
+                this.promoMessage = 'Could not check the promotion. Check the connection.';
+            }
         },
 
         async searchCustomers() {
+            if (this.selectedCustomer && this.customerSearch !== this.selectedCustomer.name) {
+                this.selectedCustomer = null;
+            }
             if (this.customerSearch.length < 2) { this.customerResults = []; return; }
             const res = await fetch(`/customers/search?q=${encodeURIComponent(this.customerSearch)}`,{
                 headers: {'X-Requested-With': 'XMLHttpRequest'}
@@ -1189,8 +1352,9 @@ function posTerminal() {
             this.customerSearch   = '';
         },
 
-        openPaymentModal() {
+        async openPaymentModal() {
             if (this.cart.length === 0) return;
+            await this.refreshPromotion();
             this.payments = [{ method: 'cash', amount: this.grandTotal }];
             this.showPaymentModal = true;
         },
@@ -1199,7 +1363,11 @@ function posTerminal() {
             if (this.processing) return;
             if (!pending && this.totalPaid < this.grandTotal) return;
             if (pending && !this.selectedCustomer) {
-                alert('Select a customer first, so you know who owes the balance.');
+                alert('Select a customer from the list first, so you know who owes the balance.');
+                return;
+            }
+            if (!this.selectedCustomer && this.customerSearch.trim()
+                && !confirm(`"${this.customerSearch.trim()}" was typed but not picked from the list, so it will not be saved on the invoice.\n\nContinue as a walk-in sale?`)) {
                 return;
             }
             this.processing = true;
@@ -1211,15 +1379,18 @@ function posTerminal() {
                 product_sku:        i.sku,
                 quantity:           i.qty,
                 unit_price:         i.price,
-                discount_amount:    i.discountType==='fixed' ? i.discount : (i.price*i.discount/100),
-                promotion_discount: 0,
+                discount_amount:    this.unitDiscount(i),
+                promotion_discount: this.promoUnit(i),
             }));
 
             const body = {
                 items,
-                payments:     this.payments.filter(p => Number(p.amount) > 0),
+                payments:     this.payments.filter(p => Number(p.amount) > 0).map(p => p.method === 'card'
+                                  ? { ...p, card_last_four: this.cardLastFour || null, reference: this.cardReference || null }
+                                  : p),
                 pending:      pending,
                 cart_discount: this.cartDiscountAmount,
+                promotion_id: this.promoOk ? this.promotionId : null,
                 customer_id:  this.selectedCustomer?.id ?? null,
                 notes:        this.orderNotes,
                 card_last_four: this.cardLastFour || null,
@@ -1232,12 +1403,15 @@ function posTerminal() {
                     headers: { 'Content-Type':'application/json','Accept':'application/json' },
                     body: JSON.stringify(body),
                 });
-                const data = await res.json();
-                if (data.success) {
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.success) {
                     this.showPaymentModal = false;
                     await this.showOrderReceipt(data);
+                } else if (res.status === 419) {
+                    alert('❌ Your session expired. Reload the page and try again (the cart is kept if you Hold it first).');
                 } else {
-                    alert('❌ Error: ' + (data.message || 'Could not process order'));
+                    const first = data.errors ? Object.values(data.errors)[0]?.[0] : null;
+                    alert('❌ ' + (first || data.message || 'Could not process order (error ' + res.status + ')'));
                 }
             } catch (e) {
                 alert('❌ Network error. Please try again.');
@@ -1272,7 +1446,7 @@ function posTerminal() {
                     <hr style="margin:10px 0;border:dashed 1px #ccc;"/>
                     <div style="font-size:12px;text-align:right;padding:0 4px;">
                         <p>Subtotal: ${symbol}${this.subtotal.toFixed(2)}</p>
-                        ${this.totalItemDiscount+this.cartDiscountAmount>0?'<p>Discount: -'+symbol+(this.totalItemDiscount+this.cartDiscountAmount).toFixed(2)+'</p>':''}
+                        ${this.totalItemDiscount+this.totalPromoDiscount+this.cartDiscountAmount>0?'<p>Discount: -'+symbol+(this.totalItemDiscount+this.totalPromoDiscount+this.cartDiscountAmount).toFixed(2)+'</p>':''}
                         ${this.taxAmount>0?'<p>Tax: '+symbol+this.taxAmount.toFixed(2)+'</p>':''}
                         <p style="font-size:15px;font-weight:bold;margin-top:6px;">TOTAL: ${symbol}${data.total.toFixed(2)}</p>
                         ${data.change>0?'<p style="color:green;">Change: '+symbol+data.change.toFixed(2)+'</p>':''}
@@ -1312,12 +1486,15 @@ function posTerminal() {
                 cartDiscountType: this.cartDiscountType,
                 customer: this.selectedCustomer?.name || null,
                 customerId: this.selectedCustomer?.id || null,
+                customerObj: this.selectedCustomer ? JSON.parse(JSON.stringify(this.selectedCustomer)) : null,
+                promotionId: this.promotionId,
                 total: this.grandTotal,
                 heldAt: new Date().toLocaleTimeString(),
             });
             this.saveHeldBills();
             this.cart = [];
             this.cartDiscount = 0;
+            this.clearPromotion();
             this.selectedCustomer = null;
             this.customerSearch = '';
             this.$nextTick(() => this.$refs.scanInput && this.$refs.scanInput.focus());
@@ -1338,9 +1515,13 @@ function posTerminal() {
         recallBillAt(idx) {
             if (this.cart.length > 0 && !confirm('Current cart will be replaced. Continue?')) return;
             const bill = this.heldBills[idx];
-            this.cart = bill.cart;
+            // JSON turns a service's unlimited stock (Infinity) into null.
+            this.cart = bill.cart.map(i => ({ ...i, stock: (i.isService || i.stock === null) ? Infinity : i.stock }));
             this.cartDiscount = bill.cartDiscount;
             this.cartDiscountType = bill.cartDiscountType;
+            this.selectedCustomer = bill.customerObj || (bill.customerId ? { id: bill.customerId, name: bill.customer } : null);
+            this.customerSearch = this.selectedCustomer?.name || '';
+            this.promotionId = bill.promotionId || '';
             this.heldBills.splice(idx, 1);
             this.saveHeldBills();
             this.showHeldBills = false;
@@ -1367,13 +1548,17 @@ function posTerminal() {
         },
 
         resetPOS() {
+            this.mobileTab = 'products';
             this.cart = [];
             this.cartDiscount = 0;
+            this.cartDiscountType = 'fixed';
+            this.clearPromotion();
             this.selectedCustomer = null;
             this.customerSearch = '';
             this.payments = [{ method:'cash', amount:0 }];
             this.orderNotes = '';
             this.cardLastFour = '';
+            this.cardReference = '';
             this.receiptHtml = '';
             this.loadProducts();
         },

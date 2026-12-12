@@ -38,7 +38,7 @@
 
             <div>
                 <label class="block text-xs font-semibold mb-2" style="color:var(--text-muted)">Role *</label>
-                <div class="grid grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     @foreach([
                         ['admin',   '👑', 'Admin',   'Full access including settings & user management', 'border-yellow-500/50 bg-yellow-500/10'],
                         ['manager', '📋', 'Manager', 'Access to reports, inventory & orders', 'border-blue-500/50 bg-blue-500/10'],

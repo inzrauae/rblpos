@@ -1,0 +1,21 @@
+{
+  "name": "RBL POS",
+  "short_name": "RBL POS",
+  "description": "Point of sale for RBL Marketing Agency",
+  "start_url": "/pos",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090909",
+  "theme_color": "#090909",
+  "icons": [
+    { "src": "/images/app-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/images/app-icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/images/app-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "POS Terminal", "url": "/pos" },
+    { "name": "Orders", "url": "/orders" },
+    { "name": "Dashboard", "url": "/" }
+  ]
+}

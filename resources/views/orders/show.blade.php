@@ -4,6 +4,9 @@
 @section('page_subtitle', $order->order_number)
 
 @section('header_actions')
+@if(auth()->user()?->isManager() && in_array($order->status, ['pending','completed']) && $order->returns->isEmpty())
+<a href="{{ route('orders.edit', $order) }}" class="btn-outline">✏️ Edit Invoice</a>
+@endif
 <a href="{{ route('orders.invoice', $order) }}" target="_blank" class="btn-crystal">📄 Invoice</a>
 <a href="{{ route('orders.invoice.pdf', $order) }}" class="btn-outline">⬇️ PDF</a>
 @if($order->status === 'completed' || $order->status === 'partial_refund')
@@ -26,6 +29,9 @@
                 <div><span style="color:var(--text-muted)">Date:</span> {{ $order->created_at->format('d M Y H:i') }}</div>
                 <div><span style="color:var(--text-muted)">Customer:</span> {{ $order->customer_name ?? 'Walk-in' }}</div>
                 <div><span style="color:var(--text-muted)">Cashier:</span> {{ $order->cashier_name ?? '—' }}</div>
+                @if($order->edited_at)
+                <div class="col-span-2 text-xs" style="color:var(--text-muted)">✏️ Last edited {{ $order->edited_at->format('d M Y H:i') }}{{ $order->edited_by ? ' by '.$order->edited_by : '' }}</div>
+                @endif
             </div>
             @if($order->notes)
             <div class="p-3 rounded-xl text-sm" style="background:rgb(var(--brand-500) / 0.05);color:var(--text-muted)">

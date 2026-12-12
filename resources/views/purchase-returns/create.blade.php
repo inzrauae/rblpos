@@ -61,7 +61,7 @@
                 <button type="button" @click="addItem()" class="btn-crystal btn-sm">➕ Add Item</button>
             </div>
 
-            <div class="grid grid-cols-5 gap-2 mb-4 p-3 rounded-xl" style="background:rgb(var(--danger) / 0.04);border:1px solid rgb(var(--danger) / 0.15);">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-4 p-3 rounded-xl" style="background:rgb(var(--danger) / 0.04);border:1px solid rgb(var(--danger) / 0.15);">
                 <div class="col-span-2">
                     <label class="text-xs font-semibold block mb-1" style="color:var(--text-muted)">Product</label>
                     <select x-model="newItem.product_id" class="input-crystal py-1.5 w-full text-sm" @change="fillItem()">

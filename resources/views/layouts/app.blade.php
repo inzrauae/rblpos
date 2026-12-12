@@ -5,11 +5,17 @@
       :class="{ 'dark': darkMode }">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#090909">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="RBL POS">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') — {{ $settings['shop_name'] ?? 'My Shop' }}</title>
     <link rel="icon" type="image/png" href="{{ asset('images/rbl-icon.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/rbl-icon.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/apple-touch-icon.png') }}">
     <script>
         // Dark is the default theme; apply it before first paint so there is no light flash.
         try { if (localStorage.getItem('posTheme') !== 'light') document.documentElement.classList.add('dark'); }
@@ -27,23 +33,72 @@
     <style>
         #app-root { display:flex; min-height:100vh; background:var(--bg-page); }
         .sidebar { width:260px; min-height:100vh; flex-shrink:0; transition:width .3s; }
-        .sidebar.collapsed { width:72px; }
-        .sidebar.collapsed .nav-label,
-        .sidebar.collapsed .nav-section-label,
-        .sidebar.collapsed .sidebar-logo-text,
-        .sidebar.collapsed .sidebar-user-info { display:none; }
-        .sidebar.collapsed .nav-item { justify-content:center; padding:10px; }
-        .main-area { flex:1; overflow-x:hidden; }
-        @media (max-width:768px) {
-            .sidebar { position:fixed; z-index:50; transform:translateX(-100%); }
-            .sidebar.mobile-open { transform:translateX(0); }
+        @media (min-width:768px) {
+            .sidebar.collapsed { width:72px; }
+            .sidebar.collapsed .nav-label,
+            .sidebar.collapsed .nav-section-label,
+            .sidebar.collapsed .sidebar-logo-text,
+            .sidebar.collapsed .sidebar-user-info { display:none; }
+            .sidebar.collapsed .nav-item { justify-content:center; padding:10px; }
         }
+        .main-area { flex:1; min-width:0; overflow-x:hidden; }
+
+        /* ── Phone / small tablet: app-style layout ── */
+        .mobile-tabbar { display:none; }
+        @media (max-width:767.98px) {
+            #app-root { min-height:100dvh; }
+            .sidebar { position:fixed; inset:0 auto 0 0; z-index:60; height:100dvh; width:280px !important;
+                       transform:translateX(-100%); transition:transform .25s ease; overflow-y:auto;
+                       padding-top:env(safe-area-inset-top); }
+            .sidebar.mobile-open { transform:translateX(0); box-shadow:0 0 40px rgba(0,0,0,.5); }
+
+            .app-header { margin:0 !important; border-radius:0 !important; padding:calc(env(safe-area-inset-top) + 8px) 12px 8px !important; }
+            main.app-main { padding:10px 10px calc(84px + env(safe-area-inset-bottom)) !important; }
+            body.no-tabbar main.app-main { padding-bottom:calc(12px + env(safe-area-inset-bottom)) !important; }
+            .app-footer { display:none; }
+
+            /* Bottom tab bar */
+            .mobile-tabbar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:45;
+                             padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+                             background:var(--bg-card); border-top:1px solid var(--border);
+                             box-shadow:0 -6px 24px rgba(0,0,0,.18); }
+            body.no-tabbar .mobile-tabbar { display:none; }
+            .mobile-tabbar a, .mobile-tabbar button { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px;
+                             font-size:10px; font-weight:600; color:var(--text-muted); padding:4px 0; border-radius:12px; }
+            .mobile-tabbar i { font-size:22px; }
+            .mobile-tabbar .active { color:rgb(var(--brand-600)); }
+            .dark .mobile-tabbar .active { color:rgb(var(--accent)); }
+
+            /* No zoom-in when focusing inputs on iPhone */
+            input, select, textarea { font-size:16px !important; }
+            /* Keyboard shortcut hints mean nothing on a phone */
+            kbd, .kbd-hint { display:none !important; }
+
+            /* Tables scroll sideways instead of squashing */
+            .table-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+            .data-table th, .data-table td { padding:10px 12px; white-space:nowrap; }
+
+            /* Pop-ups open as bottom sheets */
+            .modal-overlay { align-items:flex-end !important; padding:0 !important; }
+            .modal-box { max-width:100% !important; border-radius:20px 20px 0 0 !important;
+                         max-height:92dvh !important; padding-bottom:env(safe-area-inset-bottom); }
+
+            .stat-card { padding:14px !important; }
+            .stat-card .text-2xl { font-size:1.25rem; }
+            .glass-card.p-5, .glass-card.p-6 { padding:14px; }
+            .btn-lg { padding:12px 18px !important; }
+        }
+        .no-scrollbar { scrollbar-width:none; }
+        .no-scrollbar::-webkit-scrollbar { display:none; }
+        /* Feels like an app: no grey flash on tap, no pull-to-refresh bounce on the shell */
+        html { -webkit-tap-highlight-color:transparent; }
+        @media (display-mode: standalone) { body { overscroll-behavior-y:none; } }
         .nav-icon { font-size:18px; flex-shrink:0; line-height:1; color:rgba(255,255,255,0.7); }
         .nav-item.active .nav-icon,
         .nav-item:hover .nav-icon { color:#fff; }
     </style>
 </head>
-<body>
+<body class="{{ request()->routeIs('pos.*') ? 'no-tabbar' : '' }}">
 <div id="app-root">
 
     {{-- ════════════════════════════════════ SIDEBAR ════════════════════════════════════ --}}
@@ -66,7 +121,7 @@
                 </div>
                 {{-- Icon only when collapsed --}}
                 <img x-show="sidebarCollapsed" x-cloak src="{{ asset('images/rbl-icon.png') }}" alt="RBL"
-                     class="w-10 h-10 rounded-xl object-cover mx-auto" style="box-shadow:0 0 0 1px rgba(255,255,255,0.15);">
+                     class="hidden md:block w-10 h-10 rounded-xl object-cover mx-auto" style="box-shadow:0 0 0 1px rgba(255,255,255,0.15);">
             </div>
 
             {{-- Navigation --}}
@@ -101,6 +156,10 @@
                 <a href="{{ route('services.dashboard') }}" class="nav-item {{ request()->routeIs('services.dashboard') ? 'active' : '' }}">
                     <i class="ph ph-chart-line-up nav-icon"></i>
                     <span class="nav-label">Services Dashboard</span>
+                </a>
+                <a href="{{ route('salaries.index') }}" class="nav-item {{ request()->routeIs('salaries.*') ? 'active' : '' }}">
+                    <i class="ph ph-money nav-icon"></i>
+                    <span class="nav-label">Salaries</span>
                 </a>
                 <a href="{{ route('inventory.index') }}" class="nav-item {{ request()->routeIs('inventory.*') ? 'active' : '' }}">
                     <i class="ph ph-warehouse nav-icon"></i>
@@ -204,20 +263,20 @@
     <div class="main-area flex flex-col">
 
         {{-- Top Header --}}
-        <header class="glass-card sticky top-0 z-30 mx-4 mt-3 mb-0 rounded-2xl px-5 py-3 flex items-center justify-between gap-4"
+        <header class="app-header glass-card sticky top-0 z-30 mx-4 mt-3 mb-0 rounded-2xl px-5 py-3 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-4 gap-y-2"
                 style="border-radius:16px;">
 
             {{-- Left: Hamburger + Page Title --}}
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0 flex-1 md:flex-none">
                 <button @click="mobileSidebarOpen=true" class="md:hidden p-2 rounded-lg hover:bg-crystal-100 dark:hover:bg-crystal-900/30 transition-colors">
                     <i class="ph ph-list" style="font-size:22px;"></i>
                 </button>
                 <button @click="sidebarCollapsed=!sidebarCollapsed" class="hidden md:flex p-2 rounded-lg hover:bg-crystal-100 dark:hover:bg-crystal-900/30 transition-colors">
                     <span style="font-size:18px;" x-text="sidebarCollapsed ? '⏩' : '⏪'"></span>
                 </button>
-                <div>
-                    <h1 class="font-bold text-base" style="color:var(--text-primary)">@yield('page_title', 'Dashboard')</h1>
-                    <p class="text-xs" style="color:var(--text-muted)">@yield('page_subtitle', '')</p>
+                <div class="min-w-0">
+                    <h1 class="font-bold text-base truncate" style="color:var(--text-primary)">@yield('page_title', 'Dashboard')</h1>
+                    <p class="text-xs truncate" style="color:var(--text-muted)">@yield('page_subtitle', '')</p>
                 </div>
             </div>
 
@@ -226,9 +285,15 @@
                 @yield('header_search')
             </div>
 
-            {{-- Right: Actions --}}
-            <div class="flex items-center gap-2">
+            {{-- Page actions: their own sideways-scrolling row on phones --}}
+            @hasSection('header_actions')
+            <div class="header-actions order-last md:order-none w-full md:w-auto flex items-center gap-2 overflow-x-auto no-scrollbar md:overflow-visible [&>*]:flex-shrink-0 [&>*]:whitespace-nowrap">
                 @yield('header_actions')
+            </div>
+            @endif
+
+            {{-- Right: theme + clock --}}
+            <div class="flex items-center gap-2 flex-shrink-0">
 
                 {{-- Dark mode toggle --}}
                 <button @click="toggleDark()"
@@ -282,15 +347,28 @@
         @endif
 
         {{-- Page Content --}}
-        <main class="flex-1 p-4">
+        <main class="app-main flex-1 p-4">
             @yield('content')
         </main>
 
         {{-- Footer --}}
-        <footer class="px-5 py-3 text-center text-xs" style="color:var(--text-muted)">
+        <footer class="app-footer px-5 py-3 text-center text-xs" style="color:var(--text-muted)">
             {{ $settings['shop_name'] ?? 'My Shop' }} POS &copy; {{ date('Y') }}
         </footer>
     </div>
+
+    {{-- ═══════════════ Phone bottom tab bar ═══════════════ --}}
+    <nav class="mobile-tabbar" aria-label="Main">
+        <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="ph ph-squares-four"></i>Home</a>
+        <a href="{{ route('pos.index') }}" class="{{ request()->routeIs('pos.*') ? 'active' : '' }}"><i class="ph ph-storefront"></i>POS</a>
+        <a href="{{ route('orders.index') }}" class="{{ request()->routeIs('orders.*') ? 'active' : '' }}"><i class="ph ph-receipt"></i>Invoices</a>
+        @if(auth()->user()?->isManager())
+        <a href="{{ route('services.dashboard') }}" class="{{ request()->routeIs('services.dashboard') ? 'active' : '' }}"><i class="ph ph-chart-line-up"></i>Profit</a>
+        @else
+        <a href="{{ route('customers.index') }}" class="{{ request()->routeIs('customers.*') ? 'active' : '' }}"><i class="ph ph-users"></i>Customers</a>
+        @endif
+        <button type="button" @click="mobileSidebarOpen=true"><i class="ph ph-dots-three-circle"></i>More</button>
+    </nav>
 </div>
 
 <script>
@@ -304,6 +382,18 @@ function appShell() {
         init() {
             this.applyTheme();
             this.startClock();
+            // Wide tables scroll sideways on phones instead of breaking the page.
+            document.querySelectorAll('table.data-table').forEach(t => {
+                if (t.parentElement.classList.contains('table-scroll') || t.closest('.overflow-x-auto')) return;
+                const wrap = document.createElement('div');
+                wrap.className = 'table-scroll';
+                t.parentNode.insertBefore(wrap, t);
+                wrap.appendChild(t);
+            });
+            // Lets the POS be installed on the home screen like an app.
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('{{ asset('sw.js') }}').catch(() => {});
+            }
             this.$watch('darkMode', () => {
                 this.applyTheme();
                 try { localStorage.setItem('posTheme', this.darkMode ? 'dark' : 'light'); } catch (e) {}

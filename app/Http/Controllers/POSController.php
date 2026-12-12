@@ -10,6 +10,7 @@ use App\Models\OrderItem;
 use App\Models\OrderPayment;
 use App\Models\Promotion;
 use App\Models\Setting;
+use App\Services\PromotionCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +27,10 @@ class POSController extends Controller
         $promotions = Promotion::where('is_active', true)
             ->where(fn($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', $today))
             ->where(fn($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $today))
-            ->get();
+            ->where(fn($q) => $q->whereNull('max_usage')->orWhereColumn('usage_count', '<', 'max_usage'))
+            ->whereIn('type', ['percentage', 'fixed_amount', 'buy_x_get_y', 'category_discount', 'min_purchase'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'code', 'type', 'value', 'min_purchase_amount', 'buy_quantity', 'get_quantity']);
         $settings   = Setting::getAllAsArray();
         $posMode    = $settings['pos_view_mode'] ?? 'visual';
 
@@ -93,6 +97,26 @@ class POSController extends Controller
         return response()->json($products);
     }
 
+    /** What a promotion would take off the current cart (POS preview). */
+    public function previewPromotion(Request $request)
+    {
+        $request->validate([
+            'promotion_id'       => 'required|integer',
+            'customer_id'        => 'nullable|integer',
+            'items'              => 'array',
+            'items.*.product_id' => 'required|integer',
+            'items.*.quantity'   => 'required|integer|min:1',
+            'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.discount_amount' => 'nullable|numeric|min:0',
+        ]);
+
+        return response()->json(PromotionCalculator::apply(
+            Promotion::find($request->promotion_id),
+            $request->input('items', []),
+            $request->customer_id ? Customer::find($request->customer_id) : null,
+        ));
+    }
+
     public function placeOrder(Request $request)
     {
         $request->validate([
@@ -101,6 +125,11 @@ class POSController extends Controller
             'items.*.batch_id'   => 'nullable|exists:product_batches,id',
             'items.*.quantity'   => 'required|integer|min:1',
             'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.discount_amount'    => 'nullable|numeric|min:0',
+            'items.*.promotion_discount' => 'nullable|numeric|min:0',
+            'cart_discount' => 'nullable|numeric|min:0',
+            'customer_id'   => 'nullable|exists:customers,id',
+            'promotion_id'  => 'nullable|exists:promotions,id',
             'pending'       => 'nullable|boolean',
             'payments'      => 'required_unless:pending,true|array',
             'payments.*.method' => 'required|in:cash,card,digital_wallet,bank_transfer',
@@ -130,19 +159,43 @@ class POSController extends Controller
             $subtotal         = 0;
             $itemDiscounts    = 0;
             $promotionDiscount= 0;
-            $cartDiscount     = (float) ($request->cart_discount ?? 0);
+            $cartDiscount     = round((float) ($request->cart_discount ?? 0), 2);
 
-            foreach ($request->items as $item) {
-                $qty      = $item['quantity'];
-                $price    = $item['unit_price'];
-                $disc     = $item['discount_amount'] ?? 0;
-                $promDisc = $item['promotion_discount'] ?? 0;
+            // Promotion discounts are always worked out here, never taken from the browser.
+            $items     = array_values($request->items);
+            $promotion = null;
+            if ($request->promotion_id) {
+                $promotion = Promotion::lockForUpdate()->find($request->promotion_id);
+                $result    = PromotionCalculator::apply(
+                    $promotion, $items,
+                    $request->customer_id ? Customer::find($request->customer_id) : null,
+                );
+                if (!$result['ok']) {
+                    throw ValidationException::withMessages(['promotion_id' => $result['message']]);
+                }
+            }
+            foreach ($items as $i => $item) {
+                $items[$i]['promotion_discount'] = $promotion ? ($result['discounts'][$i] ?? 0) : 0;
+            }
+
+            foreach ($items as $i => $item) {
+                $qty      = (int) $item['quantity'];
+                $price    = (float) $item['unit_price'];
+                $disc     = (float) ($item['discount_amount'] ?? 0);
+                $promDisc = (float) ($item['promotion_discount'] ?? 0);
+                if ($disc + $promDisc > $price + 0.001) {
+                    throw ValidationException::withMessages(["items.$i.discount_amount" => 'A discount is more than the item price.']);
+                }
                 $subtotal       += $price * $qty;
                 $itemDiscounts  += $disc * $qty;
                 $promotionDiscount += $promDisc * $qty;
             }
 
             $taxableAmount = $subtotal - $itemDiscounts - $cartDiscount - $promotionDiscount;
+            if ($taxableAmount < -0.001) {
+                throw ValidationException::withMessages(['cart_discount' => 'Discounts are more than the cart subtotal.']);
+            }
+            $taxableAmount = max(0, $taxableAmount);
             $tax           = $taxEnabled ? round($taxableAmount * ($taxRate / 100), 2) : 0;
             $total         = $taxableAmount + $tax;
 
@@ -174,47 +227,63 @@ class POSController extends Controller
                 'status'             => $isPending ? 'pending' : 'completed',
                 'notes'              => $request->notes,
                 'cashier_name'       => auth()->user()?->name ?? 'Cashier',
+                'promotion_id'       => $promotion?->id,
             ]);
 
-            // Order items + deduct stock (services have no stock)
-            foreach ($request->items as $item) {
+            // Order items + deduct stock (services have no stock). A product line
+            // takes stock from the chosen batch first, then from the product's
+            // other batches, with one order line per batch used.
+            foreach ($items as $item) {
                 $product = Product::findOrFail($item['product_id']);
                 $qty     = (int) $item['quantity'];
-                $batch   = null;
+                $price   = (float) $item['unit_price'];
+                $disc    = (float) ($item['discount_amount'] ?? 0);
+                $promo   = (float) ($item['promotion_discount'] ?? 0);
 
-                if (!$product->is_service) {
-                    if (empty($item['batch_id'])) {
-                        throw ValidationException::withMessages(['items' => "No stock batch for {$product->name}"]);
-                    }
-                    $batch = \App\Models\ProductBatch::where('product_id', $product->id)->findOrFail($item['batch_id']);
-                    if ($batch->quantity < $qty) {
-                        throw ValidationException::withMessages(['items' => "Insufficient stock for {$product->name}"]);
-                    }
-                }
-
-                $lineTotal = ($item['unit_price'] * $qty)
-                    - (($item['discount_amount'] ?? 0) * $qty)
-                    - (($item['promotion_discount'] ?? 0) * $qty);
-
-                OrderItem::create([
+                $line = fn (int $q, $batch, $cost) => OrderItem::create([
                     'order_id'           => $order->id,
-                    'product_id'         => $item['product_id'],
+                    'product_id'         => $product->id,
                     'batch_id'           => $batch?->id,
                     'product_name'       => $item['product_name'] ?? $product->name,
                     'product_sku'        => $item['product_sku'] ?? $product->sku,
-                    'quantity'           => $qty,
-                    'unit_price'         => $item['unit_price'],
-                    'unit_cost'          => $product->is_service ? $product->service_cost : $batch->cost_price,
-                    'discount_amount'    => $item['discount_amount'] ?? 0,
-                    'promotion_discount' => $item['promotion_discount'] ?? 0,
-                    'line_total'         => round($lineTotal, 2),
+                    'quantity'           => $q,
+                    'unit_price'         => $price,
+                    'unit_cost'          => $cost,
+                    'discount_amount'    => $disc,
+                    'promotion_discount' => $promo,
+                    'line_total'         => round(($price - $disc - $promo) * $q, 2),
                 ]);
 
-                if ($batch) {
-                    $batch->decrement('quantity', $qty);
-                    if ($batch->quantity <= 0) {
-                        $batch->update(['is_current' => false]);
+                if ($product->is_service) {
+                    $line($qty, null, $product->service_cost);
+                    continue;
+                }
+
+                $batches = \App\Models\ProductBatch::where('product_id', $product->id)
+                    ->where('quantity', '>', 0)
+                    ->orderByRaw('id = ? desc', [(int) ($item['batch_id'] ?? 0)])
+                    ->orderByDesc('is_current')
+                    ->orderBy('created_at')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($batches->sum('quantity') < $qty) {
+                    throw ValidationException::withMessages(['items' => "Insufficient stock for {$product->name} (only {$batches->sum('quantity')} left)."]);
+                }
+
+                $left = $qty;
+                foreach ($batches as $batch) {
+                    if ($left <= 0) {
+                        break;
                     }
+                    $take = min($left, $batch->quantity);
+                    $line($take, $batch, $batch->cost_price);
+                    $batch->quantity -= $take;
+                    if ($batch->quantity <= 0) {
+                        $batch->is_current = false;
+                    }
+                    $batch->save();
+                    $left -= $take;
                 }
             }
 
@@ -240,9 +309,7 @@ class POSController extends Controller
             }
 
             // Update promotion usage
-            if ($request->promotion_id) {
-                Promotion::where('id', $request->promotion_id)->increment('usage_count');
-            }
+            $promotion?->increment('usage_count');
 
             return response()->json([
                 'success'      => true,

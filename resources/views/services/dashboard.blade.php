@@ -5,6 +5,7 @@
 
 @section('header_actions')
 <a href="{{ route('products.index', ['type' => 'service']) }}" class="btn-outline">Manage Services</a>
+<a href="{{ route('salaries.index', ['from' => $from->toDateString(), 'to' => $to->toDateString()]) }}" class="btn-outline">👷 Salaries</a>
 <a href="{{ route('products.create', ['type' => 'service']) }}" class="btn-crystal">+ New Service</a>
 @endsection
 
@@ -71,6 +72,36 @@
             <div class="text-2xl font-bold text-amber-600">{{ $m($pending->value ?? 0) }}</div>
             <div class="text-xs" style="color:var(--text-muted)">{{ (int) ($pending->invoices ?? 0) }} pending {{ Str::plural('invoice', (int) ($pending->invoices ?? 0)) }} · not in profit yet</div>
         </a>
+    </div>
+
+    {{-- Net profit after salaries --}}
+    <div class="glass-card p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="font-bold text-sm" style="color:var(--text-primary)">🧮 Net profit (after salaries)</h3>
+            <a href="{{ route('salaries.index', ['from' => $from->toDateString(), 'to' => $to->toDateString()]) }}" class="btn-outline btn-sm">+ Record salary</a>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4 items-center text-center">
+            <div>
+                <div class="text-xs font-semibold" style="color:var(--text-muted)">SERVICES PROFIT</div>
+                <div class="text-lg font-bold {{ $net->service_profit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}">{{ $m($net->service_profit) }}</div>
+            </div>
+            <div>
+                <div class="text-xs font-semibold" style="color:var(--text-muted)">+ PRODUCTS PROFIT</div>
+                <div class="text-lg font-bold {{ $net->product_profit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}">{{ $m($net->product_profit) }}</div>
+            </div>
+            <div>
+                <div class="text-xs font-semibold" style="color:var(--text-muted)">= GROSS PROFIT</div>
+                <div class="text-lg font-bold" style="color:var(--text-primary)">{{ $m($net->gross) }}</div>
+            </div>
+            <div>
+                <div class="text-xs font-semibold" style="color:var(--text-muted)">− SALARIES</div>
+                <div class="text-lg font-bold text-rose-500">{{ $m($net->salaries) }}</div>
+            </div>
+            <div class="rounded-xl p-2" style="background:rgb(var(--brand-500) / 0.06);border:1px solid var(--border)">
+                <div class="text-xs font-semibold" style="color:var(--text-muted)">= NET PROFIT</div>
+                <div class="text-2xl font-bold {{ $net->profit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}">{{ $m($net->profit) }}</div>
+            </div>
+        </div>
     </div>
 
     @if($missingCost > 0)
